@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/ordem" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

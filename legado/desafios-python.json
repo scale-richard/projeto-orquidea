@@ -1,0 +1,213 @@
+{
+  "trilha": "PROJETO ORQUÍDEA — Seis Falhas",
+  "versao": 2,
+  "desafios": [
+    {
+      "key": "F1",
+      "level": "facil",
+      "time_min": 4,
+      "fn": "f_para_c",
+      "title": "O termômetro da capela",
+      "story": "**Local:** capela de Aurora. **Elemento:** Conhecimento.\n\nO relicário registra a temperatura em **Fahrenheit** e o painel da Ordem converte para **Celsius**.\n\nO painel marca **14 °C** no instante em que a água congela — o laudo inteiro está inutilizado.\n\n**Conversão correta:** subtrair 32 e **depois** multiplicar por 5/9.",
+      "broken_code": "def f_para_c(fahrenheit):\n    return fahrenheit - 32 * 5 / 9\n",
+      "gabarito": "def f_para_c(fahrenheit):\n    return (fahrenheit - 32) * 5 / 9\n",
+      "examples": [
+        {
+          "call": "f_para_c(32)",
+          "expected": "0"
+        },
+        {
+          "call": "f_para_c(212)",
+          "expected": "100"
+        },
+        {
+          "call": "f_para_c(-40)",
+          "expected": "-40"
+        }
+      ],
+      "casos": [
+        "(32,)",
+        "(212,)",
+        "(-40,)",
+        "(98.6,)",
+        "(0,)"
+      ],
+      "gerador": "def gerar(rnd):\n    if rnd.random() < 0.5:\n        return (rnd.randint(-60, 250),)\n    return (round(rnd.uniform(-60, 250), 1),)\n",
+      "n_aleatorios": 150,
+      "seed": 2026,
+      "elemento": "conhecimento"
+    },
+    {
+      "key": "F2",
+      "level": "facil",
+      "time_min": 4,
+      "fn": "aprovados",
+      "title": "A lista dos convocados",
+      "story": "**Local:** arquivo de recrutamento. **Elemento:** Morte.\n\nO protocolo é claro: **selo 7 ou mais convoca** o recruta.\n\nQuem tirou **exatamente 7** está ficando de fora da convocação, e esses nomes seguem sem proteção.\n\n**Devolva** os convocados na **mesma ordem** em que aparecem no registro.",
+      "broken_code": "def aprovados(notas):\n    lista = []\n    for nome, nota in notas.items():\n        if nota > 7:\n            lista.append(nome)\n    return lista\n",
+      "gabarito": "def aprovados(notas):\n    lista = []\n    for nome, nota in notas.items():\n        if nota >= 7:\n            lista.append(nome)\n    return lista\n",
+      "examples": [
+        {
+          "call": "aprovados({\"Ana\": 9, \"Bia\": 5})",
+          "expected": "[\"Ana\"]"
+        },
+        {
+          "call": "aprovados({\"Caio\": 7, \"Duda\": 6.9})",
+          "expected": "[\"Caio\"]"
+        },
+        {
+          "call": "aprovados({})",
+          "expected": "[]"
+        }
+      ],
+      "casos": [
+        "({\"Ana\": 9, \"Bia\": 5},)",
+        "({\"Caio\": 7, \"Duda\": 6.9},)",
+        "({},)",
+        "({\"Eli\": 7.0, \"Fê\": 10},)"
+      ],
+      "gerador": "NOMES = [\"Ana\", \"Bia\", \"Caio\", \"Duda\", \"Eli\", \"Fê\", \"Gui\", \"Hugo\", \"Iara\", \"João\"]\ndef gerar(rnd):\n    notas = {}\n    for nome in rnd.sample(NOMES, rnd.randint(0, 6)):\n        notas[nome] = rnd.choice([0, 3.5, 5, 6.5, 6.9, 6.99, 7, 7.0, 7.01, 8, 9.5, 10])\n    return (notas,)\n",
+      "n_aleatorios": 150,
+      "seed": 2026,
+      "elemento": "morte"
+    },
+    {
+      "key": "M1",
+      "level": "medio",
+      "time_min": 7,
+      "fn": "media_movel",
+      "title": "O pulso da membrana",
+      "story": "**Local:** posto de escuta da membrana. **Elemento:** Energia.\n\nMedimos a atividade em leituras seguidas e suavizamos o sinal com **média móvel**: para cada bloco de `janela` leituras, a **média daquele bloco**.\n\nO gráfico sai com **um pulso a menos** e com **valores baixos demais**, escondendo os picos.\n\n**Regra de borda:** se a janela for maior que a série, o resultado é uma **lista vazia**.",
+      "broken_code": "def media_movel(valores, janela):\n    medias = []\n    for i in range(len(valores) - janela):\n        bloco = valores[i:i + janela]\n        medias.append(sum(bloco) / len(valores))\n    return medias\n",
+      "gabarito": "def media_movel(valores, janela):\n    medias = []\n    for i in range(len(valores) - janela + 1):\n        bloco = valores[i:i + janela]\n        medias.append(sum(bloco) / janela)\n    return medias\n",
+      "examples": [
+        {
+          "call": "media_movel([1, 2, 3, 4], 2)",
+          "expected": "[1.5, 2.5, 3.5]"
+        },
+        {
+          "call": "media_movel([10, 20, 30], 3)",
+          "expected": "[20.0]"
+        },
+        {
+          "call": "media_movel([1, 2], 3)",
+          "expected": "[]"
+        }
+      ],
+      "casos": [
+        "([1, 2, 3, 4], 2)",
+        "([10, 20, 30], 3)",
+        "([5], 1)",
+        "([1, 2], 3)",
+        "([2, 4, 6, 8, 10], 3)"
+      ],
+      "gerador": "def gerar(rnd):\n    valores = [rnd.randint(-5, 50) for _ in range(rnd.randint(0, 9))]\n    return (valores, rnd.randint(1, 6))\n",
+      "n_aleatorios": 150,
+      "seed": 2026,
+      "elemento": "energia"
+    },
+    {
+      "key": "M2",
+      "level": "medio",
+      "time_min": 7,
+      "fn": "total_por_categoria",
+      "title": "O inventário do culto",
+      "story": "**Local:** depósito apreendido da Sanguis Orchid. **Elemento:** Sangue.\n\nPrecisamos somar o **valor por tipo de item** do inventário.\n\nOs totais estão **inflados**, e `Relicário` e `relicário ` entram como categorias **diferentes**.\n\n**Padronize:** categoria em **minúsculas** e **sem espaços** nas pontas.",
+      "broken_code": "def total_por_categoria(vendas):\n    totais = {}\n    for venda in vendas:\n        categoria = venda[\"categoria\"]\n        if categoria not in totais:\n            totais[categoria] = venda[\"valor\"]\n        totais[categoria] += venda[\"valor\"]\n    return totais\n",
+      "gabarito": "def total_por_categoria(vendas):\n    totais = {}\n    for venda in vendas:\n        categoria = venda[\"categoria\"].strip().lower()\n        if categoria not in totais:\n            totais[categoria] = 0\n        totais[categoria] += venda[\"valor\"]\n    return totais\n",
+      "examples": [
+        {
+          "call": "total_por_categoria([{\"categoria\": \"velas\", \"valor\": 100}, {\"categoria\": \"velas\", \"valor\": 20}])",
+          "expected": "{\"velas\": 120}"
+        },
+        {
+          "call": "total_por_categoria([{\"categoria\": \"Relicário\", \"valor\": 30}, {\"categoria\": \"relicário \", \"valor\": 10}])",
+          "expected": "{\"relicário\": 40}"
+        },
+        {
+          "call": "total_por_categoria([])",
+          "expected": "{}"
+        }
+      ],
+      "casos": [
+        "([{\"categoria\": \"velas\", \"valor\": 50}],)",
+        "([{\"categoria\": \"velas\", \"valor\": 100}, {\"categoria\": \"velas\", \"valor\": 20}],)",
+        "([{\"categoria\": \"Relicário\", \"valor\": 30}, {\"categoria\": \"relicário \", \"valor\": 10}],)",
+        "([],)"
+      ],
+      "gerador": "CATS = [\"velas\", \"Velas\", \" VELAS\", \"relicário\", \"Relicário \", \"incenso\", \"INCENSO\"]\ndef gerar(rnd):\n    itens = [{\"categoria\": rnd.choice(CATS), \"valor\": rnd.randint(1, 200)} for _ in range(rnd.randint(0, 8))]\n    return (itens,)\n",
+      "n_aleatorios": 150,
+      "seed": 2026,
+      "elemento": "sangue"
+    },
+    {
+      "key": "D1",
+      "level": "dificil",
+      "time_min": 10,
+      "fn": "adicionar_tag",
+      "title": "O grimório que lembra demais",
+      "story": "**Local:** cartório de ocorrências. **Elemento:** Medo.\n\nCada ficha deveria receber **suas próprias marcas**. Mas as marcas de uma ficha **vazam para a seguinte**, as marcas antigas **somem**, e dá para registrar a **mesma marca duas vezes**.\n\n**A função deve:** manter as marcas antigas, acrescentar a nova **no fim** (se ainda não existir) e devolver a ficha.",
+      "broken_code": "def adicionar_tag(post, tag, tags=[]):\n    tags.append(tag)\n    post[\"tags\"] = tags\n    return post\n",
+      "gabarito": "def adicionar_tag(post, tag, tags=None):\n    tags = list(post.get(\"tags\", []))\n    if tag not in tags:\n        tags.append(tag)\n    post[\"tags\"] = tags\n    return post\n",
+      "examples": [
+        {
+          "call": "adicionar_tag({\"id\": 1}, \"sangue\")",
+          "expected": "{\"id\": 1, \"tags\": [\"sangue\"]}"
+        },
+        {
+          "call": "[adicionar_tag({\"id\": 1}, \"sangue\")[\"tags\"], adicionar_tag({\"id\": 2}, \"medo\")[\"tags\"]]",
+          "expected": "[[\"sangue\"], [\"medo\"]]"
+        },
+        {
+          "call": "adicionar_tag({\"id\": 3, \"tags\": [\"morte\"]}, \"sangue\")",
+          "expected": "{\"id\": 3, \"tags\": [\"morte\", \"sangue\"]}"
+        }
+      ],
+      "casos": [
+        "({\"id\": 1}, \"sangue\")",
+        "({\"id\": 2}, \"medo\")",
+        "({\"id\": 3, \"tags\": [\"morte\"]}, \"sangue\")",
+        "({\"id\": 4, \"tags\": [\"sangue\"]}, \"sangue\")"
+      ],
+      "gerador": "TAGS = [\"sangue\", \"morte\", \"energia\", \"conhecimento\", \"medo\"]\ndef gerar(rnd):\n    ficha = {\"id\": rnd.randint(1, 999)}\n    if rnd.random() < 0.6:\n        ficha[\"tags\"] = rnd.sample(TAGS, rnd.randint(0, 3))\n    return (ficha, rnd.choice(TAGS))\n",
+      "n_aleatorios": 150,
+      "seed": 2026,
+      "elemento": "medo"
+    },
+    {
+      "key": "D2",
+      "level": "dificil",
+      "time_min": 10,
+      "fn": "top_palavras",
+      "title": "Os sussurros mais repetidos",
+      "story": "**Local:** sala de depoimentos. **Elemento:** Orquídea.\n\nQueremos as **N palavras mais repetidas**, da mais comum para a menos comum. Em caso de **empate**, ordem **alfabética**.\n\nIgnore **maiúsculas** e a pontuação `. , ! ?` no começo e no fim das palavras.\n\nO relatório sai **invertido** e um **sussurro vazio** aparece no topo quando há espaço duplo.",
+      "broken_code": "def top_palavras(texto, n):\n    contagem = {}\n    for palavra in texto.split(\" \"):\n        palavra = palavra.lower().strip(\".,!?\")\n        contagem[palavra] = contagem.get(palavra, 0) + 1\n    ordenado = sorted(contagem, key=contagem.get)\n    return ordenado[:n]\n",
+      "gabarito": "def top_palavras(texto, n):\n    contagem = {}\n    for palavra in texto.split():\n        palavra = palavra.lower().strip(\".,!?\")\n        if palavra:\n            contagem[palavra] = contagem.get(palavra, 0) + 1\n    ordenado = sorted(contagem, key=lambda p: (-contagem[p], p))\n    return ordenado[:n]\n",
+      "examples": [
+        {
+          "call": "top_palavras(\"selo selo sangue\", 1)",
+          "expected": "[\"selo\"]"
+        },
+        {
+          "call": "top_palavras(\"Sangue, SELO e sangue. Selo!\", 2)",
+          "expected": "[\"sangue\", \"selo\"]"
+        },
+        {
+          "call": "top_palavras(\"orquídea  de   aurora\", 3)",
+          "expected": "[\"aurora\", \"de\", \"orquídea\"]"
+        }
+      ],
+      "casos": [
+        "(\"selo selo sangue\", 1)",
+        "(\"Sangue, SELO e sangue. Selo!\", 2)",
+        "(\"orquídea  de   aurora\", 3)",
+        "(\"\", 3)",
+        "(\"b a c b a b\", 2)"
+      ],
+      "gerador": "PALAVRAS = [\"sangue\", \"orquídea\", \"serafim\", \"Aurora\", \"selo\", \"SANGUE\", \"orquídea.\", \"e\", \"de\", \"medo!\", \"!\", \"Selo,\"]\ndef gerar(rnd):\n    partes = []\n    for _ in range(rnd.randint(0, 12)):\n        partes.append(rnd.choice(PALAVRAS) + rnd.choice([\" \", \"  \", \", \", \" \", \"   \"]))\n    return (\"\".join(partes), rnd.randint(0, 4))\n",
+      "n_aleatorios": 150,
+      "seed": 2026,
+      "elemento": "orquidea"
+    }
+  ]
+}

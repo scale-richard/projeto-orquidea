@@ -1,0 +1,289 @@
+{
+  "trilha": "Projeto Orquídea — API",
+  "versao": 4,
+  "api": {
+    "base": "http://localhost:8899/api",
+    "token": "ORDO-2026"
+  },
+  "desafios": [
+    {
+      "key": "A1",
+      "level": "facil",
+      "time_min": 6,
+      "fn": "contar_ocorrencias",
+      "elemento": "conhecimento",
+      "title": "Credencial recusada",
+      "story": "**Endpoint:** `GET /ocorrencias` · **Elemento:** Conhecimento.\n\nO contador do painel devolve **zero ocorrências** e o arquivo parece vazio — mas o Arquivo da Ordem está no ar.\n\nA API exige o cabeçalho `Authorization: Bearer <token>`. O que está indo é diferente disso.\n\n**A função deve:** devolver o `total` de ocorrências e, se a credencial for recusada (**401**), devolver `None` em vez de quebrar.",
+      "broken_code": "def contar_ocorrencias(api, token):\n    r = api.get(\"/ocorrencias\", params={\"limite\": 1}, headers={\"Authorization\": token})\n    return r.json()[\"total\"]\n",
+      "gabarito": "def contar_ocorrencias(api, token):\n    r = api.get(\"/ocorrencias\", params={\"limite\": 1}, headers={\"Authorization\": \"Bearer \" + token})\n    if r.status_code == 401:\n        return None\n    return r.json()[\"total\"]\n",
+      "casos": [
+        "(TOKEN,)",
+        "(TOKEN_ERRADO,)",
+        "(TOKEN_VAZIO,)"
+      ],
+      "limites": {
+        "max_chamadas": 3
+      },
+      "n_aleatorios": 0,
+      "seed": 2026,
+      "modo": "api",
+      "examples": [
+        {
+          "call": "contar_ocorrencias(api, TOKEN)",
+          "expected": "57"
+        },
+        {
+          "call": "contar_ocorrencias(api, TOKEN_ERRADO)",
+          "expected": "None"
+        }
+      ]
+    },
+    {
+      "key": "A2",
+      "level": "facil",
+      "time_min": 6,
+      "fn": "nomes_dos_agentes",
+      "elemento": "morte",
+      "title": "O agente fantasma",
+      "story": "**Endpoint:** `GET /ocorrencias?pagina=&limite=10` · **Elemento:** Morte.\n\nA lista de agentes responsáveis quebra com `TypeError` no meio da página.\n\nNem toda ocorrência tem agente: quando ninguém assumiu, o campo `agente` vem como **`null`** (em Python, `None`).\n\n**A função deve:** devolver os nomes dos agentes daquela página, **na ordem em que aparecem**, pulando as ocorrências sem agente.",
+      "broken_code": "def nomes_dos_agentes(api, token, pagina):\n    r = api.get(\"/ocorrencias\", params={\"pagina\": pagina, \"limite\": 10},\n                headers={\"Authorization\": \"Bearer \" + token})\n    nomes = []\n    for o in r.json()[\"itens\"]:\n        nomes.append(o[\"agente\"][\"nome\"])\n    return nomes\n",
+      "gabarito": "def nomes_dos_agentes(api, token, pagina):\n    r = api.get(\"/ocorrencias\", params={\"pagina\": pagina, \"limite\": 10},\n                headers={\"Authorization\": \"Bearer \" + token})\n    nomes = []\n    for o in r.json()[\"itens\"]:\n        agente = o.get(\"agente\")\n        if agente:\n            nomes.append(agente[\"nome\"])\n    return nomes\n",
+      "casos": [
+        "(TOKEN, 1)",
+        "(TOKEN, 2)",
+        "(TOKEN, 4)",
+        "(TOKEN, 6)"
+      ],
+      "limites": {
+        "max_chamadas": 3
+      },
+      "n_aleatorios": 0,
+      "seed": 2026,
+      "modo": "api",
+      "examples": [
+        {
+          "call": "nomes_dos_agentes(api, TOKEN, 1)",
+          "expected": "['Iara Costa', 'Diego Prado', 'Iara Costa', 'Carla Nunes', 'Diego Prado', 'Bruno Sato', 'Elisa Mota']"
+        },
+        {
+          "call": "nomes_dos_agentes(api, TOKEN, 6)",
+          "expected": "['João Bastos', 'Kauã Reis', 'Heitor Alves', 'Bruno Sato', 'Carla Nunes', 'Diego Prado', 'Carla Nunes']"
+        }
+      ]
+    },
+    {
+      "key": "A3",
+      "level": "facil",
+      "time_min": 7,
+      "fn": "ids_filtrados",
+      "elemento": "energia",
+      "title": "O filtro que não filtra",
+      "story": "**Endpoint:** `GET /ocorrencias?elemento=&cidade=&limite=` · **Elemento:** Energia.\n\nO filtro por elemento e cidade volta **422** e o código quebra logo depois.\n\nA URL está sendo montada na mão, com os nomes dos parâmetros errados e sem tratar espaços e acentos. Os parâmetros aceitos são `pagina`, `limite`, `elemento`, `cidade` e `nivel_min`.\n\n**A função deve:** usar `params=` e devolver a **lista de ids** das ocorrências daquele elemento naquela cidade, com `limite=50`.",
+      "broken_code": "def ids_filtrados(api, token, elemento, cidade):\n    url = \"/ocorrencias?element=\" + elemento + \"&city=\" + cidade + \"&limite=50\"\n    r = api.get(url, headers={\"Authorization\": \"Bearer \" + token})\n    return [o[\"id\"] for o in r.json()[\"itens\"]]\n",
+      "gabarito": "def ids_filtrados(api, token, elemento, cidade):\n    r = api.get(\"/ocorrencias\",\n                params={\"elemento\": elemento, \"cidade\": cidade, \"limite\": 50},\n                headers={\"Authorization\": \"Bearer \" + token})\n    return [o[\"id\"] for o in r.json()[\"itens\"]]\n",
+      "casos": [
+        "(TOKEN, \"sangue\", \"Aurora\")",
+        "(TOKEN, \"medo\", \"Vilarejo do Sino\")",
+        "(TOKEN, \"energia\", \"Porto Velho das Chaves\")",
+        "(TOKEN, \"conhecimento\", \"Aurora\")"
+      ],
+      "limites": {
+        "max_chamadas": 3
+      },
+      "n_aleatorios": 0,
+      "seed": 2026,
+      "modo": "api",
+      "examples": [
+        {
+          "call": "ids_filtrados(api, TOKEN, \"sangue\", \"Aurora\")",
+          "expected": "[1002, 1013, 1019, 1037]"
+        },
+        {
+          "call": "ids_filtrados(api, TOKEN, \"medo\", \"Vilarejo do Sino\")",
+          "expected": "[1012, 1023, 1033]"
+        }
+      ]
+    },
+    {
+      "key": "A4",
+      "level": "medio",
+      "time_min": 12,
+      "fn": "todos_os_ids",
+      "elemento": "sangue",
+      "title": "A página presa",
+      "story": "**Endpoint:** `GET /ocorrencias?pagina=&limite=10` · **Elemento:** Sangue.\n\nO relatório está saindo com **10 ocorrências** quando o arquivo tem dezenas. A resposta é paginada e o código lê só a primeira página.\n\nCada resposta traz `proxima_pagina` com o número da próxima, ou **`null`** quando acabou.\n\n**A função deve:** percorrer **todas** as páginas com `limite=10` e devolver a lista de ids na ordem. Se `elemento` for `None`, não filtra nada.\n\n**Critérios da Ordem:** o laço já está montado — falta fazer a página avançar. O limite por página é **10**: pedir tudo de uma vez reprova.",
+      "broken_code": "def todos_os_ids(api, token, elemento):\n    ids = []\n    pagina = 1\n    while pagina:\n        r = api.get(\"/ocorrencias\", params={\"elemento\": elemento, \"pagina\": pagina, \"limite\": 10},\n                    headers={\"Authorization\": \"Bearer \" + token})\n        dados = r.json()\n        ids += [o[\"id\"] for o in dados[\"itens\"]]\n        # a resposta traz \"proxima_pagina\" com o número da próxima, ou None quando acabou\n        pagina = None\n    return ids\n",
+      "gabarito": "def todos_os_ids(api, token, elemento):\n    ids = []\n    pagina = 1\n    while pagina:\n        r = api.get(\"/ocorrencias\", params={\"elemento\": elemento, \"pagina\": pagina, \"limite\": 10},\n                    headers={\"Authorization\": \"Bearer \" + token})\n        dados = r.json()\n        ids += [o[\"id\"] for o in dados[\"itens\"]]\n        pagina = dados[\"proxima_pagina\"]\n    return ids\n",
+      "casos": [
+        "(TOKEN, None)",
+        "(TOKEN, \"sangue\")",
+        "(TOKEN, \"morte\")"
+      ],
+      "limites": {
+        "max_chamadas": 12,
+        "limite_max": 10
+      },
+      "n_aleatorios": 0,
+      "seed": 2026,
+      "modo": "api",
+      "examples": [
+        {
+          "call": "todos_os_ids(api, TOKEN, \"sangue\")",
+          "expected": "[1002, 1013, 1014, 1016, 1019, 1029, 1037, 1040, 1046, 1054]"
+        },
+        {
+          "call": "len(todos_os_ids(api, TOKEN, None))",
+          "expected": "57"
+        }
+      ]
+    },
+    {
+      "key": "A5",
+      "level": "medio",
+      "time_min": 12,
+      "fn": "relatorio_por_cidade",
+      "elemento": "medo",
+      "title": "O relatório por cidade",
+      "story": "**Endpoint:** `GET /ocorrencias?pagina=&limite=10` · **Elemento:** Medo.\n\nA Ordem quer saber **onde** a coisa está pior. O relatório sai com uma cidade só, e o nível médio vem com a soma dos níveis no lugar da média.\n\n**A função deve:** percorrer todas as páginas e devolver um dicionário `cidade -> {\"ocorrencias\": N, \"nivel_medio\": M}`, com `nivel_medio` **arredondado em 2 casas** (`round(x, 2)`). Se `elemento` for `None`, conta o arquivo inteiro.\n\n**Critérios da Ordem:** a paginação já está pronta e correta — não mexa nela. O problema está em **acumular** por cidade e em **dividir** pelo número certo.\n\nAtenção: nem todo filtro traz as quatro cidades.",
+      "broken_code": "def relatorio_por_cidade(api, token, elemento):\n    por_cidade = {}\n    pagina = 1\n    while pagina:\n        r = api.get(\"/ocorrencias\", params={\"elemento\": elemento, \"pagina\": pagina, \"limite\": 10},\n                    headers={\"Authorization\": \"Bearer \" + token})\n        dados = r.json()\n        for o in dados[\"itens\"]:\n            # cada ocorrência tem \"cidade\" e \"nivel\"\n            por_cidade[o[\"cidade\"]] = {\"ocorrencias\": 1, \"soma\": o[\"nivel\"]}\n        pagina = dados[\"proxima_pagina\"]\n\n    saida = {}\n    for cidade, d in por_cidade.items():\n        # nivel_medio é a média DAQUELA cidade, com 2 casas\n        saida[cidade] = {\"ocorrencias\": d[\"ocorrencias\"], \"nivel_medio\": d[\"soma\"]}\n    return saida\n",
+      "gabarito": "def relatorio_por_cidade(api, token, elemento):\n    por_cidade = {}\n    pagina = 1\n    while pagina:\n        r = api.get(\"/ocorrencias\", params={\"elemento\": elemento, \"pagina\": pagina, \"limite\": 10},\n                    headers={\"Authorization\": \"Bearer \" + token})\n        dados = r.json()\n        for o in dados[\"itens\"]:\n            d = por_cidade.setdefault(o[\"cidade\"], {\"ocorrencias\": 0, \"soma\": 0})\n            d[\"ocorrencias\"] += 1\n            d[\"soma\"] += o[\"nivel\"]\n        pagina = dados[\"proxima_pagina\"]\n\n    saida = {}\n    for cidade, d in por_cidade.items():\n        saida[cidade] = {\"ocorrencias\": d[\"ocorrencias\"],\n                         \"nivel_medio\": round(d[\"soma\"] / d[\"ocorrencias\"], 2)}\n    return saida\n",
+      "casos": [
+        "(TOKEN, None)",
+        "(TOKEN, \"sangue\")",
+        "(TOKEN, \"medo\")"
+      ],
+      "limites": {
+        "max_chamadas": 12,
+        "limite_max": 10
+      },
+      "n_aleatorios": 0,
+      "seed": 2026,
+      "modo": "api",
+      "exemplos_src": [
+        {
+          "call": "relatorio_por_cidade(api, TOKEN, \"medo\")"
+        },
+        {
+          "call": "relatorio_por_cidade(api, TOKEN, None)[\"Caldeira\"]"
+        }
+      ],
+      "examples": [
+        {
+          "call": "relatorio_por_cidade(api, TOKEN, \"medo\")",
+          "expected": "{'Porto Velho das Chaves': {'ocorrencias': 4, 'nivel_medio': 3.25}, 'Vilarejo do Sino': {'ocorrencias': 3, 'nivel_medio': 4.33}, 'Caldeira': {'ocorrencias': 2, 'nivel_medio': 2.0}}"
+        },
+        {
+          "call": "relatorio_por_cidade(api, TOKEN, None)[\"Caldeira\"]",
+          "expected": "{'ocorrencias': 15, 'nivel_medio': 3.07}"
+        }
+      ]
+    },
+    {
+      "key": "A6",
+      "level": "dificil",
+      "time_min": 14,
+      "fn": "agente_mais_exposto",
+      "elemento": "orquidea",
+      "title": "O agente comprometido",
+      "story": "**Endpoints:** `GET /agentes` e `GET /ocorrencias` · **Elemento:** Orquídea.\n\nA Ordem suspeita que **um agente está exposto demais** a um elemento. O código atual pergunta ao `/agentes` quem tem mais ocorrências — e responde o nome errado.\n\nO campo `ocorrencias` do `/agentes` conta o **arquivo inteiro**: todos os elementos, todos os níveis. Não é isso que a Ordem perguntou.\n\n**A função deve:** devolver o nome do agente com mais ocorrências **daquele elemento** com `nivel >= nivel_min`. Ocorrências sem agente (`agente` é `None`) não contam. Em caso de empate, o **primeiro em ordem alfabética**. Se ninguém se enquadrar, devolver `None`.\n\n**Critérios da Ordem:** `/ocorrencias` aceita `elemento`, `nivel_min`, `pagina` e `limite`. O limite por página é **10**.",
+      "broken_code": "def agente_mais_exposto(api, token, elemento, nivel_min):\n    h = {\"Authorization\": \"Bearer \" + token}\n    # /agentes traz um campo \"ocorrencias\" pronto — mas ele conta o arquivo inteiro\n    lista = api.get(\"/agentes\", headers=h).json()[\"itens\"]\n\n    melhor = None\n    for a in lista:\n        if melhor is None or a[\"ocorrencias\"] > melhor[\"ocorrencias\"]:\n            melhor = a\n    return melhor[\"nome\"]\n",
+      "gabarito": "def agente_mais_exposto(api, token, elemento, nivel_min):\n    h = {\"Authorization\": \"Bearer \" + token}\n    contagem = {}\n    pagina = 1\n    while pagina:\n        dados = api.get(\"/ocorrencias\",\n                        params={\"elemento\": elemento, \"nivel_min\": nivel_min,\n                                \"pagina\": pagina, \"limite\": 10},\n                        headers=h).json()\n        for o in dados[\"itens\"]:\n            if o[\"agente\"] is not None:\n                nome = o[\"agente\"][\"nome\"]\n                contagem[nome] = contagem.get(nome, 0) + 1\n        pagina = dados[\"proxima_pagina\"]\n\n    if not contagem:\n        return None\n    return max(sorted(contagem), key=lambda n: contagem[n])\n",
+      "casos": [
+        "(TOKEN, \"morte\", 3)",
+        "(TOKEN, \"energia\", 3)",
+        "(TOKEN, \"sangue\", 1)",
+        "(TOKEN, \"sangue\", 6)"
+      ],
+      "limites": {
+        "max_chamadas": 12,
+        "limite_max": 10
+      },
+      "n_aleatorios": 0,
+      "seed": 2026,
+      "modo": "api",
+      "exemplos_src": [
+        {
+          "call": "agente_mais_exposto(api, TOKEN, \"morte\", 3)"
+        },
+        {
+          "call": "agente_mais_exposto(api, TOKEN, \"sangue\", 6)"
+        }
+      ],
+      "examples": [
+        {
+          "call": "agente_mais_exposto(api, TOKEN, \"morte\", 3)",
+          "expected": "'Heitor Alves'"
+        },
+        {
+          "call": "agente_mais_exposto(api, TOKEN, \"sangue\", 6)",
+          "expected": "None"
+        }
+      ]
+    },
+    {
+      "key": "R1",
+      "level": "medio",
+      "time_min": 12,
+      "fn": "relatorio",
+      "elemento": "medo",
+      "title": "Portas fechadas (reserva)",
+      "story": "**Endpoint:** `GET /instavel` · **Elemento:** Medo.\n\nO relatório do dia falha na maioria das execuções. O endpoint está sob limite de uso e responde **429** com frequência, devolvendo o cabeçalho `Retry-After` com quantos segundos esperar.\n\n**A função deve:** tentar de novo enquanto receber 429, esperando o tempo indicado, até **6 tentativas**. Devolver o JSON do relatório quando vier **200**, ou `None` se as tentativas acabarem.\n\n**Critérios da Ordem:** o laço das 6 tentativas já está pronto e `time` já está importado. Falta olhar o `r.status_code` antes de devolver e esperar `r.headers[\"retry-after\"]` segundos com `time.sleep()` antes da próxima.",
+      "broken_code": "import time\n\ndef relatorio(api, token):\n    for tentativa in range(6):\n        r = api.get(\"/instavel\", headers={\"Authorization\": \"Bearer \" + token})\n        # r.status_code pode ser 200 (deu certo) ou 429 (limite excedido)\n        return r.json()\n    return None\n",
+      "gabarito": "import time\n\ndef relatorio(api, token):\n    for tentativa in range(6):\n        r = api.get(\"/instavel\", headers={\"Authorization\": \"Bearer \" + token})\n        if r.status_code == 200:\n            return r.json()\n        if r.status_code == 429:\n            time.sleep(float(r.headers.get(\"retry-after\", 1)))\n        else:\n            return None\n    return None\n",
+      "casos": [
+        "(TOKEN,)",
+        "(TOKEN,)",
+        "(TOKEN,)",
+        "(TOKEN,)",
+        "(TOKEN,)"
+      ],
+      "intervalo_s": 1.2,
+      "limites": {
+        "max_chamadas": 8
+      },
+      "n_aleatorios": 0,
+      "seed": 2026,
+      "modo": "api",
+      "examples": [
+        {
+          "call": "relatorio(api, TOKEN)[\"total_ocorrencias\"]",
+          "expected": "57"
+        }
+      ],
+      "reserva": true
+    },
+    {
+      "key": "R2",
+      "level": "medio",
+      "time_min": 14,
+      "fn": "consolidar",
+      "elemento": "orquidea",
+      "title": "Eventos envenenados (reserva)",
+      "story": "**Endpoint:** `GET /webhooks/eventos` · **Elemento:** Orquídea.\n\nA fila de webhooks chegou **fora de ordem**, com **eventos repetidos** e com o campo `elemento` sujo, tipo `\" SANGUE \"`.\n\n**A função deve:** descartar repetidos pelo `evento_id` (mantendo a primeira aparição), normalizar o elemento (**sem espaços e em minúsculas**), ordenar por `evento_id` crescente e devolver uma lista de dicionários com as chaves `evento_id`, `id`, `elemento` e `cidade`.\n\nSe `tipo` for informado, considerar só os eventos daquele tipo (esse filtro já está pronto no código).\n\n**Critérios da Ordem — três regras, nesta ordem:**\n1. repetido pelo `evento_id` entra uma vez só (o `vistos` já está criado para isso);\n2. `elemento` sai sem espaços e em minúsculas;\n3. a lista final sai ordenada por `evento_id` crescente.\n\nCada item fica assim: `{\"evento_id\": 501, \"id\": 1016, \"elemento\": \"sangue\", \"cidade\": \"Aurora\"}`",
+      "broken_code": "def consolidar(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    vistos = set()\n    limpos = []\n    for e in r.json()[\"itens\"]:\n        if tipo and e[\"tipo\"] != tipo:\n            continue\n        d = e[\"dados\"]\n        limpos.append({\"evento_id\": e[\"evento_id\"], \"id\": d[\"id\"],\n                       \"elemento\": d[\"elemento\"], \"cidade\": d[\"cidade\"]})\n    return limpos\n",
+      "gabarito": "def consolidar(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    vistos = set()\n    limpos = []\n    for e in r.json()[\"itens\"]:\n        if tipo and e[\"tipo\"] != tipo:\n            continue\n        if e[\"evento_id\"] in vistos:\n            continue\n        vistos.add(e[\"evento_id\"])\n        d = e[\"dados\"]\n        limpos.append({\"evento_id\": e[\"evento_id\"], \"id\": d[\"id\"],\n                       \"elemento\": d[\"elemento\"].strip().lower(), \"cidade\": d[\"cidade\"]})\n    limpos.sort(key=lambda e: e[\"evento_id\"])\n    return limpos\n",
+      "casos": [
+        "(TOKEN, None)",
+        "(TOKEN, \"ocorrencia.aberta\")",
+        "(TOKEN, \"ocorrencia.encerrada\")"
+      ],
+      "limites": {
+        "max_chamadas": 3
+      },
+      "n_aleatorios": 0,
+      "seed": 2026,
+      "modo": "api",
+      "examples": [
+        {
+          "call": "len(consolidar(api, TOKEN, None))",
+          "expected": "24"
+        },
+        {
+          "call": "consolidar(api, TOKEN, None)[0]",
+          "expected": "{'evento_id': 501, 'id': 1016, 'elemento': 'sangue', 'cidade': 'Vilarejo do Sino'}"
+        }
+      ],
+      "reserva": true
+    }
+  ]
+}

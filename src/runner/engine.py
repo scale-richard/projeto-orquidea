@@ -1,0 +1,202 @@
+import json, sys, io, math, copy, random, builtins, time
+from urllib.parse import urlencode, quote
+
+try:
+    from js import XMLHttpRequest as _XHR
+except Exception:
+    _XHR = None
+
+class Resposta:
+    """Resposta HTTP, no mesmo formato do requests."""
+    def __init__(self, status_code, text, headers, url):
+        self.status_code = status_code
+        self.text = text
+        self.headers = headers
+        self.url = url
+    @property
+    def ok(self):
+        return 200 <= self.status_code < 300
+    def json(self):
+        return json.loads(self.text)
+    def __repr__(self):
+        return "<Resposta [%s]>" % self.status_code
+
+class Cliente:
+    """Cliente HTTP síncrono, com a mesma cara do requests."""
+    def __init__(self, base):
+        self.base = base.rstrip("/")
+        self.chamadas = []
+    def _url(self, caminho, params=None):
+        url = caminho if caminho.startswith("http") else self.base + ("" if caminho.startswith("/") else "/") + caminho
+        if params:
+            sep = "&" if "?" in url else "?"
+            url = url + sep + urlencode({k: v for k, v in params.items() if v is not None}, quote_via=quote)
+        return url
+    def get(self, caminho, params=None, headers=None, **kwargs):
+        if _XHR is None:
+            raise RuntimeError("cliente HTTP indisponível fora do navegador")
+        url = self._url(caminho, params)
+        x = _XHR.new()
+        x.open("GET", url, False)
+        for k, v in (headers or {}).items():
+            x.setRequestHeader(str(k), str(v))
+        x.send()
+        brutos = {}
+        for linha in (x.getAllResponseHeaders() or "").split("\r\n"):
+            if ":" in linha:
+                k, v = linha.split(":", 1)
+                brutos[k.strip().lower()] = v.strip()
+        self.chamadas.append({"url": url, "status": x.status})
+        return Resposta(x.status, x.responseText, brutos, url)
+
+_BLOCK = {"js", "pyodide", "pyodide_js", "micropip", "pyodide_http", "pyscript"}
+_real_import = builtins.__import__
+def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):
+    if name.split(".")[0] in _BLOCK:
+        raise ImportError("módulo não permitido nesta atividade: " + name)
+    return _real_import(name, globals, locals, fromlist, level)
+def _eq(a, b):
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) == type(b) and a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return type(a) == type(b) and len(a) == len(b) and all(_eq(x, y) for x, y in zip(a, b))
+    if isinstance(a, dict) and isinstance(b, dict):
+        return set(a.keys()) == set(b.keys()) and all(_eq(a[k], b[k]) for k in a)
+    return a == b
+def _short(v, n=160):
+    s = repr(v)
+    return s if len(s) <= n else s[:n] + "..."
+class _Guard:
+    def __enter__(self):
+        self.buf = io.StringIO(); self.old = sys.stdout; sys.stdout = self.buf
+        builtins.__import__ = _safe_import
+        return self
+    def __exit__(self, *a):
+        builtins.__import__ = _real_import; sys.stdout = self.old
+        return False
+def run_examples(code, tests_json):
+    carga = json.loads(tests_json)
+    if isinstance(carga, dict):
+        tests = carga.get("tests", [])
+        base = carga.get("base"); token = carga.get("token", "")
+    else:
+        tests, base, token = carga, None, ""
+    out = {"error": None, "results": [], "stdout": ""}
+    with _Guard() as g:
+        try:
+            compile(code, "<seu código>", "exec")
+        except SyntaxError as e:
+            out["error"] = "Erro de sintaxe na linha %s: %s" % (e.lineno, e.msg)
+        else:
+            for t in tests:
+                ns = {"__name__": "__main__"}
+                if base:
+                    ns["api"] = Cliente(base); ns["TOKEN"] = token; ns["TOKEN_ERRADO"] = "ORDO-INVALIDO"
+                try:
+                    exec(code, ns)
+                    got = eval(t["call"], ns)
+                    exp = eval(t["expected"], {"__builtins__": __builtins__}, {"TOKEN": token})
+                    out["results"].append({"ok": bool(_eq(got, exp)), "got": _short(got)})
+                except Exception as e:
+                    out["results"].append({"ok": False, "got": ("%s: %s" % (type(e).__name__, e))[:200]})
+        out["stdout"] = g.buf.getvalue()[-1500:]
+    return json.dumps(out, ensure_ascii=False)
+def _amb(spec):
+    return {"TOKEN": spec.get("token", ""), "TOKEN_ERRADO": "ORDO-INVALIDO", "TOKEN_VAZIO": ""}
+
+def _limites(cli, lim, chamada):
+    n = len(cli.chamadas)
+    if lim.get("max_chamadas") is not None and n > lim["max_chamadas"]:
+        return "%s fez %d chamadas à API; o limite é %d. Revise o laço." % (chamada, n, lim["max_chamadas"])
+    if lim.get("min_chamadas") is not None and n < lim["min_chamadas"]:
+        return "%s fez só %d chamada(s). Faltou percorrer todas as páginas." % (chamada, n)
+    if lim.get("limite_max") is not None:
+        for c in cli.chamadas:
+            for parte in c["url"].split("?")[-1].split("&"):
+                if parte.startswith("limite="):
+                    try:
+                        v = int(parte.split("=")[1])
+                    except ValueError:
+                        continue
+                    if v > lim["limite_max"]:
+                        return "%s pediu limite=%d. Nesta operação o limite por página é %d." % (chamada, v, lim["limite_max"])
+    return None
+
+def validar(code, spec_json):
+    spec = json.loads(spec_json)
+    fn = spec["fn"]
+    def res(ok, fb, n=0):
+        return json.dumps({"ok": ok, "feedback": fb, "casos": n}, ensure_ascii=False)
+
+    if spec.get("modo") == "api":
+        base = spec["base"]; lim = spec.get("limites", {}); amb = _amb(spec)
+        ns_g = {"__name__": "gabarito"}
+        exec(spec["gabarito"], ns_g)
+        gab = ns_g[fn]
+        casos = [eval(c, {}, dict(amb)) for c in spec["casos"]]
+        casos = [c if isinstance(c, tuple) else (c,) for c in casos]
+        intervalo = float(spec.get("intervalo_s", 0) or 0)
+        with _Guard():
+            try:
+                compile(code, "<resposta>", "exec")
+            except SyntaxError as e:
+                return res(False, "Erro de sintaxe na linha %s: %s" % (e.lineno, e.msg))
+            ns = {"__name__": "__main__"}
+            try:
+                exec(code, ns)
+            except Exception as e:
+                return res(False, "O código quebrou ao carregar: %s: %s" % (type(e).__name__, e))
+            f = ns.get(fn)
+            if not callable(f):
+                return res(False, "Não encontrei a função %s()." % fn)
+            for i, c in enumerate(casos):
+                if intervalo and i:
+                    time.sleep(intervalo)
+                chamada = "%s(api, %s)" % (fn, ", ".join(_short(x, 60) for x in c))
+                cli = Cliente(base)
+                try:
+                    got = f(cli, *copy.deepcopy(c))
+                except Exception as e:
+                    return res(False, "%s deu erro: %s: %s" % (chamada, type(e).__name__, e), i)
+                esperado = gab(Cliente(base), *copy.deepcopy(c))
+                aviso = _limites(cli, lim, chamada)
+                if aviso:
+                    return res(False, aviso, i)
+                if not _eq(got, esperado):
+                    return res(False, "%s retornou %s, mas deveria retornar %s" % (chamada, _short(got), _short(esperado)), i)
+        return res(True, "Passou em %d cenários contra a API." % len(casos), len(casos))
+    ns_g = {"__name__": "gabarito"}
+    exec(spec["gabarito"], ns_g)
+    gab = ns_g[fn]
+    ns_gen = {"__name__": "gerador", "random": random}
+    exec(spec["gerador"], ns_gen)
+    gerar = ns_gen["gerar"]
+    rnd = random.Random(spec.get("seed", 2026))
+    casos = [eval(c, {}) for c in spec.get("casos", [])]
+    casos += [gerar(rnd) for _ in range(int(spec.get("n_aleatorios", 150)))]
+    casos = [c if isinstance(c, tuple) else (c,) for c in casos]
+    esperados = [gab(*copy.deepcopy(c)) for c in casos]
+    with _Guard():
+        try:
+            compile(code, "<resposta>", "exec")
+        except SyntaxError as e:
+            return res(False, "Erro de sintaxe na linha %s: %s" % (e.lineno, e.msg))
+        ns = {"__name__": "__main__"}
+        try:
+            exec(code, ns)
+        except Exception as e:
+            return res(False, "O código quebrou ao carregar: %s: %s" % (type(e).__name__, e))
+        f = ns.get(fn)
+        if not callable(f):
+            return res(False, "Não encontrei a função %s()." % fn)
+        for i, c in enumerate(casos):
+            chamada = "%s(%s)" % (fn, ", ".join(_short(x, 80) for x in c))
+            try:
+                got = f(*copy.deepcopy(c))
+            except Exception as e:
+                return res(False, "%s deu erro: %s: %s" % (chamada, type(e).__name__, e), i)
+            if not _eq(got, esperados[i]):
+                return res(False, "%s retornou %s, mas deveria retornar %s" % (chamada, _short(got), _short(esperados[i])), i)
+    return res(True, "Passou em %d casos de teste." % len(casos), len(casos))

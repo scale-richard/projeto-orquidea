@@ -1,0 +1,11 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Arquivo da Ordem — API</title>
+<body style="font-family:system-ui;max-width:52rem;margin:3rem auto;padding:0 1rem;background:#0D0B0E;color:#E8E0D2">
+<h1>Arquivo da Ordem · API</h1>
+<p>API de treino do Geração Caldeira. Envie o cabeçalho <code>Authorization: Bearer ORDO-2026</code>.</p>
+<ul>
+<li><code>GET /api/ocorrencias?pagina=1&amp;limite=10&amp;elemento=sangue&amp;cidade=Aurora&amp;nivel_min=3</code></li>
+<li><code>GET /api/ocorrencias/{id}</code></li>
+<li><code>GET /api/agentes?patente=agente</code></li>
+<li><code>GET /api/instavel</code> — responde 429 com frequência, exige retry</li>
+<li><code>GET /api/webhooks/eventos</code> — eventos fora de ordem e duplicados</li>
+</ul></body></html>

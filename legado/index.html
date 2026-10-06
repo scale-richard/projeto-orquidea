@@ -1,0 +1,2127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projeto Orquídea — Ordem GC</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🩸</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Special+Elite&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+<style>
+:root{
+  --void:#0D0B0E; --void-2:#151114; --paper:#ECE3D2; --paper-2:#DFD3BC; --paper-line:#C3B49A;
+  --ink:#1E1A18; --ink-2:#5B5148; --bone:#E8E0D2; --bone-2:#9C948A;
+  --crimson:#A4161A; --crimson-hot:#D62828; --gold:#C79A2E;
+  --sangue:#A4161A; --morte:#8D93A0; --conhecimento:#C79A2E; --energia:#8A3FD1; --medo:#2E5AAC; --orquidea:#D62828;
+  --code-bg:#12100F; --code-ink:#E8E0D2; --code-dim:#6E665C;
+  --title:"Cinzel", Georgia, serif; --label:"Barlow Condensed", "Arial Narrow", sans-serif; --type:"Special Elite", "Courier New", monospace;
+  --font:"Barlow", system-ui, sans-serif; --mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--void);color:var(--bone);font-family:var(--font);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(120% 80% at 50% -10%, rgba(164,22,26,.18), transparent 60%), radial-gradient(90% 60% at 50% 120%, rgba(164,22,26,.10), transparent 60%)}
+#app{position:relative;z-index:1}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--crimson-hot)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+h1,h2,h3{margin:0;line-height:1.12;font-family:var(--title);font-weight:700;letter-spacing:.01em}
+.muted{color:var(--bone-2)}
+.paper .muted{color:var(--ink-2)}
+.lbl{font-family:var(--label);text-transform:uppercase;letter-spacing:.16em;font-weight:600;font-size:.82rem;color:var(--bone-2)}
+.paper .lbl{color:var(--ink-2)}
+.btn{border:1px solid var(--crimson);background:var(--crimson);color:#F7EFE3;padding:11px 22px;border-radius:4px;cursor:pointer;
+  font-family:var(--label);text-transform:uppercase;letter-spacing:.12em;font-weight:600;font-size:1rem;transition:background .15s,box-shadow .15s}
+.btn{box-shadow:0 3px 0 rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12)}
+.btn:hover{background:var(--crimson-hot);box-shadow:0 3px 0 rgba(0,0,0,.45), 0 0 0 3px rgba(214,40,40,.18)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+.btn.ghost{background:transparent;color:var(--bone);border-color:rgba(232,224,210,.28)}
+.btn.ghost:hover{background:rgba(232,224,210,.08);box-shadow:none}
+.paper .btn.ghost{color:var(--ink);border-color:var(--paper-line)}
+.paper .btn.ghost:hover{background:rgba(30,26,24,.06)}
+.btn.soft{background:rgba(199,154,46,.16);color:var(--gold);border-color:rgba(199,154,46,.45)}
+.btn.danger{background:transparent;color:var(--crimson-hot);border-color:rgba(214,40,40,.5)}
+.btn.sm{padding:5px 12px;font-size:.85rem;letter-spacing:.1em}
+.btn.xl{padding:16px 32px;font-size:1.15rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input[type=text]{background:rgba(232,224,210,.06);border:1px solid rgba(232,224,210,.25);border-radius:4px;padding:13px 14px;width:100%;color:var(--bone)}
+.paper input[type=text]{background:#F6F0E4;border-color:var(--paper-line);color:var(--ink)}
+input[type=text]:focus{border-color:var(--gold);outline:none}
+label{display:block;font-family:var(--label);text-transform:uppercase;letter-spacing:.14em;font-weight:600;font-size:.85rem;margin:16px 0 6px}
+.err{color:var(--crimson-hot);font-weight:600;min-height:1.4em;margin:8px 0 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.card{background:var(--void-2);border:1px solid rgba(232,224,210,.14);border-radius:6px;padding:20px}
+.paper{background:var(--paper);color:var(--ink);border:1px solid var(--paper-line);border-radius:4px;
+  background-image:radial-gradient(circle at 20% 10%, rgba(164,22,26,.05), transparent 45%), radial-gradient(circle at 85% 80%, rgba(30,26,24,.06), transparent 40%)}
+.mono{font-family:var(--mono)}
+.timer{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--crimson-hot)}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:3px;padding:3px 11px;font-family:var(--label);text-transform:uppercase;
+  letter-spacing:.14em;font-weight:600;font-size:.82rem;border:1px solid currentColor}
+.lv-facil{color:var(--morte)} .lv-medio{color:var(--gold)} .lv-dificil{color:var(--crimson-hot)}
+.el{display:inline-flex;align-items:center;gap:7px;font-family:var(--label);text-transform:uppercase;letter-spacing:.14em;font-weight:600;font-size:.82rem;color:var(--el,var(--bone-2))}
+.el .sig{width:.95em;height:.95em;border-radius:50%;background:currentColor;box-shadow:0 0 10px currentColor}
+.net{position:fixed;left:14px;bottom:14px;z-index:70;background:var(--crimson);color:#F7EFE3;font-family:var(--label);letter-spacing:.1em;text-transform:uppercase;padding:7px 15px;border-radius:3px;font-size:.85rem}
+.toast{position:fixed;right:14px;bottom:14px;z-index:70;max-width:min(440px,92vw);background:var(--paper);color:var(--ink);padding:12px 16px;border-radius:4px}
+.demo{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:60;background:rgba(199,154,46,.15);color:var(--gold);border:1px solid rgba(199,154,46,.4);border-bottom:0;
+  border-radius:4px 4px 0 0;padding:3px 14px;font-family:var(--label);letter-spacing:.1em;text-transform:uppercase;font-size:.75rem}
+
+/* textura e marcas de dossiê */
+.paper{position:relative;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.paper::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;mix-blend-mode:multiply;border-radius:inherit;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3'/><feColorMatrix type='saturate' values='0'/></filter><rect width='180' height='180' filter='url(%23n)' opacity='.35'/></svg>")}
+.paper > *{position:relative;z-index:1}
+.carimbo{position:absolute;top:14px;right:-6px;z-index:2;transform:rotate(7deg);font-family:var(--type);font-size:.78rem;letter-spacing:.18em;
+  color:rgba(164,22,26,.75);border:2px solid rgba(164,22,26,.55);border-radius:2px;padding:3px 9px;text-transform:uppercase;opacity:.85}
+.proc{font-family:var(--type);font-size:.74rem;letter-spacing:.1em;color:var(--ink-2)}
+.crop{position:fixed;width:16px;height:16px;border:0;z-index:5;pointer-events:none;opacity:.35}
+.crop.tl{top:10px;left:10px;border-top:1px solid var(--bone-2);border-left:1px solid var(--bone-2)}
+.crop.tr{top:10px;right:10px;border-top:1px solid var(--bone-2);border-right:1px solid var(--bone-2)}
+.crop.bl{bottom:10px;left:10px;border-bottom:1px solid var(--bone-2);border-left:1px solid var(--bone-2)}
+.crop.br{bottom:10px;right:10px;border-bottom:1px solid var(--bone-2);border-right:1px solid var(--bone-2)}
+.lbl{font-family:var(--type);letter-spacing:.12em}
+.story p{margin:0 0 .75em}
+.ficha{font-family:var(--mono);font-size:.76rem;line-height:1.7;color:var(--ink-2)}
+.ficha code{background:rgba(30,26,24,.08);border:1px solid var(--paper-line);border-radius:2px;padding:0 4px;color:var(--ink)}
+.story strong{font-weight:700;background:linear-gradient(transparent 62%, rgba(199,154,46,.35) 62%)}
+.story code{font-family:var(--mono);font-size:.88em;background:rgba(30,26,24,.08);border:1px solid var(--paper-line);border-radius:2px;padding:0 4px}
+.rule{height:1px;background:repeating-linear-gradient(90deg,var(--paper-line) 0 6px,transparent 6px 12px);margin:14px 0}
+/* abertura */
+.boot{position:fixed;inset:0;z-index:90;background:var(--void);display:grid;place-items:center;text-align:center;padding:24px}
+.boot .art{width:min(280px,54vw);opacity:.92;filter:drop-shadow(0 0 40px rgba(164,22,26,.35))}
+.boot .lines{font-family:var(--type);font-size:.95rem;letter-spacing:.06em;color:var(--bone-2);margin-top:22px;min-height:7.2em;text-align:left;width:min(420px,88vw)}
+.boot .lines b{color:var(--gold);font-weight:400}
+.boot .bar{width:min(420px,88vw);height:2px;background:rgba(232,224,210,.15);margin-top:18px;overflow:hidden}
+.boot .bar i{display:block;height:100%;width:0;background:var(--crimson-hot);transition:width .25s linear}
+.boot.out{animation:fadeout .5s ease forwards}
+@keyframes fadeout{to{opacity:0;visibility:hidden}}
+.watermark{position:fixed;right:-4vw;bottom:-6vh;width:44vw;max-width:620px;opacity:.07;pointer-events:none;z-index:0}
+
+/* ---------- Camada 3D ---------- */
+.cena3d{position:fixed;inset:0;z-index:0;pointer-events:none;background:#07060A}
+.cena3d canvas{width:100% !important;height:100% !important;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.cena3d::after{content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.20) 0 2px, transparent 2px 4px),
+             radial-gradient(130% 100% at 50% 45%, transparent 45%, rgba(5,4,7,.72) 100%);
+  mix-blend-mode:multiply}
+.tv, .p-wrap, .p-top, .hero, .h-page, .join{position:relative;z-index:1}
+.hud-ampulheta{width:clamp(46px,4.6vw,68px);aspect-ratio:.62;display:block;filter:drop-shadow(0 0 12px rgba(227,162,26,.35))}
+.cena-mesa::after{background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px),
+  radial-gradient(120% 100% at 50% 40%, rgba(5,4,7,.30) 30%, rgba(5,4,7,.90) 100%)}
+
+/* ---------- Entrada ---------- */
+.join{min-height:100vh;display:grid;place-items:center;padding:24px}
+.join-card{width:min(440px,100%);padding:32px 28px}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--title);font-weight:700;font-size:1.05rem;letter-spacing:.04em}
+.logo .dot{width:32px;height:32px;display:grid;place-items:center}
+.logo .dot svg{width:32px;height:32px}
+.join h1{font-size:1.9rem;margin:20px 0 4px}
+.code-in{font-family:var(--mono);font-size:2rem !important;text-align:center;letter-spacing:.3em;text-transform:uppercase;padding:12px !important}
+.join form .btn{width:100%;margin-top:20px;padding:15px}
+.foot{margin-top:20px;text-align:center;font-size:.9rem}
+.avatar-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-top:6px}
+.avatar-grid button{font-size:1.35rem;line-height:1;padding:6px 0;border:1px solid var(--paper-line);border-radius:4px;background:#F6F0E4;cursor:pointer}
+.avatar-grid button[aria-pressed="true"]{border-color:var(--crimson);box-shadow:inset 0 0 0 1px var(--crimson);background:#F9F2E6}
+
+/* ---------- Aluno ---------- */
+.p-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 20px;
+  background:rgba(13,11,14,.92);backdrop-filter:blur(6px);border-bottom:1px solid rgba(232,224,210,.14)}
+.p-wrap{max-width:1180px;margin:0 auto;padding:26px 24px 70px;
+  background:linear-gradient(180deg, rgba(7,6,10,.35), rgba(7,6,10,.62) 35%, rgba(7,6,10,.72));
+  backdrop-filter:blur(1px)}
+.p-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px;margin-top:18px}
+@media (max-width:920px){.p-grid{grid-template-columns:1fr}}
+.dossie{padding:22px}
+.p-title{font-size:clamp(1.6rem,3.4vw,2.2rem);margin-top:8px}
+.story{font-size:1.02rem;max-width:58ch;margin:10px 0 0}
+.examples{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.ex{display:grid;grid-template-columns:20px 1fr;gap:10px;background:rgba(30,26,24,.05);border:1px solid var(--paper-line);border-radius:3px;padding:9px 11px;
+  font-family:var(--mono);font-size:.8rem;overflow-wrap:anywhere;color:var(--ink)}
+.ex .d{width:12px;height:12px;border-radius:50%;background:var(--paper-line);margin-top:4px}
+.ex.ok{border-color:#2F6B45;background:rgba(47,107,69,.1)} .ex.ok .d{background:#2F6B45}
+.ex.no{border-color:var(--crimson);background:rgba(164,22,26,.08)} .ex.no .d{background:var(--crimson)}
+.ex .exp{color:var(--ink-2)} .ex .got{color:var(--crimson);display:block}
+.console3d{position:relative;padding:14px;border-radius:6px;
+  background:linear-gradient(180deg,#221C20,#151114);
+  box-shadow:inset 0 2px 0 rgba(232,224,210,.12), inset 0 -3px 0 rgba(0,0,0,.6), 0 14px 30px rgba(0,0,0,.5);
+  border:1px solid rgba(232,224,210,.14)}
+.console3d::before{content:"";position:absolute;left:14px;right:14px;top:6px;height:2px;background:repeating-linear-gradient(90deg,rgba(232,224,210,.18) 0 6px,transparent 6px 12px)}
+.console3d .etiqueta{position:absolute;top:-11px;left:18px;background:var(--void);padding:0 10px;font-family:var(--type);font-size:.72rem;letter-spacing:.16em;color:var(--gold);text-transform:uppercase}
+.editor{display:grid;grid-template-columns:auto 1fr;background:var(--code-bg);border:1px solid rgba(232,224,210,.22);border-radius:4px;overflow:hidden;min-height:330px;
+  box-shadow:inset 0 0 40px rgba(0,0,0,.6)}
+.dossie3d{position:relative;width:100%;height:min(70vh,660px);touch-action:none;user-select:none}
+.carimbo3d{position:absolute;top:18px;right:10px;z-index:2;transform:rotate(7deg);font-family:var(--type);font-size:.72rem;letter-spacing:.16em;
+  color:rgba(164,22,26,.8);border:2px solid rgba(164,22,26,.6);border-radius:2px;padding:3px 9px;text-transform:uppercase;pointer-events:none}
+.editor .gutter{font-family:var(--mono);font-size:14px;line-height:1.65;color:var(--code-dim);text-align:right;padding:16px 8px 16px 14px;user-select:none;white-space:pre;overflow:hidden}
+.editor textarea{font-family:var(--mono);font-size:14px;line-height:1.65;background:transparent;color:var(--code-ink);border:0;padding:16px 16px 16px 8px;
+  resize:vertical;min-height:330px;white-space:pre;overflow:auto;tab-size:4;caret-color:var(--gold)}
+.editor textarea:focus{outline:none}
+.editor textarea[readonly]{opacity:.7}
+.console{font-family:var(--mono);font-size:.8rem;background:#100E0D;color:var(--gold);border:1px solid rgba(199,154,46,.25);border-radius:4px;padding:10px 12px;
+  white-space:pre-wrap;max-height:160px;overflow:auto;margin-top:10px}
+.actions{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px}
+.hero{min-height:calc(100vh - 70px);display:grid;place-items:center;text-align:center;padding:24px;
+  background:radial-gradient(55% 45% at 50% 45%, rgba(7,6,10,.72) 35%, rgba(7,6,10,.15))}
+.hero h2{font-size:clamp(1.8rem,5vw,3rem)}
+.hero p{font-size:1.1rem;max-width:44ch;margin:14px auto 0}
+.big-emoji{font-size:clamp(3.4rem,10vw,5.4rem);line-height:1;margin-bottom:12px}
+.feedback{margin:18px auto 0;max-width:640px;text-align:left;padding:14px 16px;font-family:var(--mono);font-size:.85rem;overflow-wrap:anywhere}
+.spinner{width:52px;height:52px;border-radius:50%;border:5px solid rgba(232,224,210,.15);border-top-color:var(--crimson-hot);margin:0 auto 18px;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+
+/* ---------- Host ---------- */
+.h-page{min-height:100vh}
+.h-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 22px;background:var(--void-2);border-bottom:1px solid rgba(232,224,210,.14)}
+.room-code{font-family:var(--mono);font-weight:600;font-size:1.35rem;letter-spacing:.2em;color:var(--gold);border:1px solid rgba(199,154,46,.45);padding:1px 12px;border-radius:3px}
+.h-grid{max-width:1320px;margin:0 auto;padding:22px;display:grid;grid-template-columns:minmax(290px,4fr) minmax(0,8fr);gap:20px}
+@media (max-width:980px){.h-grid{grid-template-columns:1fr}}
+.trail{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.trail li{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:4px;border:1px solid rgba(232,224,210,.14);background:rgba(232,224,210,.03)}
+.trail .n{width:26px;height:26px;display:grid;place-items:center;font-family:var(--mono);font-size:.85rem;border:1px solid rgba(232,224,210,.25);border-radius:3px}
+.trail li.done{opacity:.5} .trail li.done .n{background:var(--gold);color:var(--void);border-color:var(--gold)}
+.trail li.current{border-color:var(--crimson);box-shadow:inset 3px 0 0 var(--crimson)}
+.trail li.current .n{background:var(--crimson);color:#F7EFE3;border-color:var(--crimson)}
+.trail li.next .n{border-color:var(--gold);color:var(--gold)}
+.trail .t{font-family:var(--title);font-weight:700;font-size:.98rem;line-height:1.2}
+.stage{display:grid;gap:16px}
+.stage-main{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.stage h2{font-size:1.8rem}
+.kbd{font-family:var(--mono);font-size:.75rem;border:1px solid rgba(232,224,210,.3);border-bottom-width:2px;border-radius:3px;padding:0 6px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{border:1px solid rgba(232,224,210,.14);border-radius:4px;padding:11px 13px}
+.stat b{display:block;font-family:var(--mono);font-size:1.7rem;line-height:1.15}
+.subs{width:100%;border-collapse:collapse;font-size:.92rem}
+.subs th{text-align:left;font-family:var(--label);text-transform:uppercase;letter-spacing:.12em;font-size:.8rem;color:var(--bone-2);padding:6px 8px;border-bottom:1px solid rgba(232,224,210,.16)}
+.subs td{padding:8px;border-bottom:1px solid rgba(232,224,210,.1);vertical-align:top}
+.subs pre{font-family:var(--mono);font-size:.78rem;background:var(--code-bg);color:var(--code-ink);padding:10px;border-radius:4px;overflow:auto;margin:8px 0 0;max-height:260px}
+.subs details summary{cursor:pointer;color:var(--gold)}
+.st{font-family:var(--label);text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+.st.passed{color:var(--gold)} .st.failed{color:var(--crimson-hot)} .st.pending{color:var(--bone-2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid rgba(232,224,210,.18);border-radius:3px;padding:3px 6px 3px 10px;font-size:.88rem}
+.chip button{border:0;background:rgba(232,224,210,.1);color:var(--bone);border-radius:3px;width:20px;height:20px;cursor:pointer;line-height:1}
+
+/* ---------- Telão ---------- */
+@keyframes entrar{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.entra{animation:entrar .7s cubic-bezier(.2,.8,.2,1) both}
+.entra:nth-child(2){animation-delay:.12s}
+.tv-q,.tv-painel,.fim{animation:entrar .7s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){.entra,.tv-q,.tv-painel,.fim{animation:none}}
+.fim{text-align:right;margin:0 0 0 auto;max-width:44ch;padding-right:1vw;background:radial-gradient(60% 120% at 50% 40%, rgba(7,6,10,.88) 40%, rgba(7,6,10,0));padding:1.4vw 2vw 1.8vw}
+.fim h1{font-size:clamp(1.8rem,3.6vw,3.2rem)}
+.fim-txt{font-size:clamp(.95rem,1.35vw,1.2rem);color:var(--bone-2);max-width:44ch;margin:.9vw auto 0}
+.fim-aviso{font-family:var(--title);font-size:clamp(1.1rem,1.9vw,1.7rem);color:var(--crimson-hot);margin:.8vw auto 0;
+  text-shadow:0 0 24px rgba(214,40,40,.55)}
+.podium{margin-top:auto}
+.podium .blk{opacity:.92}
+.podium .nm,.podium .sc{text-shadow:0 2px 10px rgba(7,6,10,.9)}
+.podium .p1 .blk{height:26vh} .podium .p2 .blk{height:19vh} .podium .p3 .blk{height:14vh}
+.tv{min-height:100vh;padding:3vw 4vw;display:flex;flex-direction:column;gap:1.8vw}
+.tv-head{display:flex;justify-content:space-between;align-items:center;gap:2vw}
+.tv-meta{display:flex;align-items:center;gap:1.2vw;font-family:var(--label);text-transform:uppercase;letter-spacing:.16em;font-size:clamp(.9rem,1.5vw,1.3rem);color:var(--bone-2)}
+.tv-lobby{flex:1;display:grid;grid-template-columns:1.05fr 1fr;gap:4vw;align-items:center}
+@media (max-width:900px){.tv-lobby{grid-template-columns:1fr}}
+.tv-join{font-family:var(--label);text-transform:uppercase;letter-spacing:.12em;font-size:clamp(1.1rem,2.2vw,2rem)}
+.tv-join .url{color:var(--gold)}
+.tv-code{font-family:var(--mono);font-weight:600;font-size:clamp(4rem,12vw,10rem);letter-spacing:.1em;line-height:1;margin-top:1vw;color:var(--bone);text-shadow:0 0 40px rgba(214,40,40,.35)}
+.tv-count{font-family:var(--title);font-size:clamp(1.3rem,2.4vw,2.2rem);margin-bottom:1.2vw}
+.bubbles{display:flex;flex-wrap:wrap;gap:.7vw}
+.bubbles span{display:inline-flex;align-items:center;gap:.5vw;border:1px solid rgba(232,224,210,.25);border-radius:3px;padding:.4vw 1.1vw;font-size:clamp(.95rem,1.6vw,1.45rem)}
+.bubbles span.sent{border-color:var(--gold);color:var(--gold)}
+.bubbles span .av{font-size:1.2em;line-height:1}
+@media (prefers-reduced-motion:no-preference){.bubbles span{animation:pop .35s cubic-bezier(.2,1.4,.4,1) both}@keyframes pop{from{transform:scale(.5);opacity:0}}}
+.tv-q{font-size:clamp(2.1rem,4.6vw,4.2rem);line-height:1.04;max-width:17ch}
+.tv-story{font-size:clamp(1rem,1.6vw,1.5rem);max-width:46ch;margin:1.2vw 0 0;color:var(--bone-2)}
+.tv-painel{background:linear-gradient(100deg, rgba(7,6,10,.82) 60%, rgba(7,6,10,0));padding:2vw 3vw 2vw 0;border-left:2px solid var(--crimson);padding-left:1.6vw}
+.tv-painel .tv-story p{margin:0 0 .5em}
+.ring{position:relative;width:clamp(150px,18vw,270px);aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:8}
+.ring .bgc{stroke:rgba(232,224,210,.12)} .ring .fg{stroke:var(--crimson-hot);stroke-linecap:butt;transition:stroke-dashoffset .25s linear;filter:drop-shadow(0 0 10px rgba(214,40,40,.5))}
+.ring .num{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:clamp(1.9rem,4vw,3.6rem)}
+.tv-live{flex:1;display:grid;grid-template-columns:1fr auto;gap:4vw;align-items:center}
+.progress{height:clamp(14px,1.8vw,24px);background:rgba(232,224,210,.1);border-radius:2px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--gold);transition:width .5s}
+.tv-big{font-family:var(--title);font-size:clamp(2.8rem,6.5vw,6rem);line-height:1}
+.tv-results{flex:1;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:3vw;align-items:start}
+@media (max-width:1000px){.tv-results{grid-template-columns:1fr}}
+.split{display:flex;height:clamp(28px,3.4vw,46px);border-radius:2px;overflow:hidden;background:rgba(232,224,210,.1);margin-top:1vw}
+.split .ok{background:var(--gold)} .split .no{background:var(--crimson)}
+.legend{display:flex;gap:2vw;margin-top:.8vw;font-family:var(--label);text-transform:uppercase;letter-spacing:.1em;font-size:clamp(.9rem,1.3vw,1.2rem)}
+.sol{font-family:var(--mono);background:var(--code-bg);color:var(--code-ink);border:1px solid rgba(232,224,210,.18);border-radius:4px;padding:1.2vw 1.4vw;
+  font-size:clamp(.75rem,1.05vw,1.05rem);line-height:1.55;white-space:pre;overflow:auto;margin:.8vw 0 0}
+/* selo hexagonal */
+.selo{display:flex;gap:1vw;align-items:center}
+.selo .mark{width:clamp(44px,5vw,74px);aspect-ratio:1;position:relative;display:grid;place-items:center}
+.selo .mark svg{width:100%;height:100%}
+.selo .mark span{position:absolute;font-family:var(--mono);font-size:clamp(.7rem,1vw,1rem);color:var(--bone-2)}
+.selo .mark.on span{color:var(--el)}
+/* ranking */
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:.6vw}
+.rank li{display:grid;grid-template-columns:1.8em 4.4em 1fr;align-items:center;gap:1vw;font-size:clamp(1rem,1.6vw,1.45rem)}
+.rank .rk{font-family:var(--mono);color:var(--bone-2);text-align:right}
+.rank .tot{font-family:var(--mono);text-align:right;color:var(--gold)}
+.rank .rbar{position:relative;height:clamp(40px,4.3vw,60px);border-radius:3px;background:rgba(232,224,210,.07);overflow:hidden;display:flex;align-items:center;justify-content:flex-end;gap:.8vw;padding:0 1vw}
+.rank .rbar i{position:absolute;left:0;top:0;bottom:0;background:var(--c);opacity:.42;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+.rank .who,.rank .gain{position:relative}
+.rank .gain{color:var(--gold);opacity:0;transition:opacity .4s;font-family:var(--mono);font-size:.85em}
+.rank .gain.on{opacity:1}
+.rank .who{display:inline-flex;align-items:center;gap:.5vw;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--title);font-weight:700}
+.rank .pat{font-family:var(--label);text-transform:uppercase;letter-spacing:.12em;font-size:.62em;color:var(--bone-2);margin-left:.5vw}
+.rank .av{font-size:1.25em;line-height:1}
+.rank li.moving{transition:transform .9s cubic-bezier(.2,.8,.2,1);z-index:2}
+@media (prefers-reduced-motion:reduce){.rank li.moving,.rank .rbar i{transition:none}}
+/* condecoração */
+.podium{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2vw}
+.podium > div{display:flex;flex-direction:column;align-items:center;gap:.8vw;width:min(300px,26vw)}
+.podium .blk{width:100%;border-radius:3px 3px 0 0;display:grid;place-items:start center;padding-top:1vw;font-family:var(--mono);font-size:clamp(1.6rem,3.2vw,3rem);color:#F7EFE3;border:1px solid rgba(232,224,210,.2);border-bottom:0}
+.podium .p1 .blk{background:linear-gradient(180deg,var(--crimson),rgba(164,22,26,.25));height:32vh}
+.podium .p2 .blk{background:linear-gradient(180deg,rgba(199,154,46,.85),rgba(199,154,46,.2));height:24vh}
+.podium .p3 .blk{background:linear-gradient(180deg,rgba(141,147,160,.8),rgba(141,147,160,.2));height:17vh}
+.podium .nm{font-family:var(--title);font-weight:700;font-size:clamp(1.1rem,2.2vw,2rem);text-align:center;overflow-wrap:anywhere}
+.podium .sc{font-family:var(--mono);font-size:clamp(.95rem,1.7vw,1.5rem);color:var(--bone-2)}
+@media (prefers-reduced-motion:no-preference){.podium .blk{animation:rise .9s cubic-bezier(.2,.8,.2,1) both}.podium .p2 .blk{animation-delay:.25s}.podium .p1 .blk{animation-delay:.5s}@keyframes rise{from{transform:scaleY(0);transform-origin:bottom}}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="net" class="net" role="status" hidden></div>
+<div id="toast" class="toast" role="alert" hidden></div>
+<div id="demoBar" class="demo" hidden>Modo demo — sem servidor. Abra várias abas para simular agentes.</div>
+
+<script>
+/* ================= Configuração ================= */
+const SB_URL = 'https://gxvyoigggyglyxrfvcip.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd4dnlvaWdnZ3lnbHl4cmZ2Y2lwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk2NTIwMTYsImV4cCI6MjEwNTIyODAxNn0.cGvHanPXL45vLq5Ng3kaDzIE0sX5uyYPn12-b2Vj74E';
+const DEMO = new URLSearchParams(location.search).has('demo');
+let API = { base: 'http://localhost:8899/api', token: 'ORDO-2026' };
+const ENGINE_PY = "import json, sys, io, math, copy, random, builtins, time\nfrom urllib.parse import urlencode, quote\n\ntry:\n    from js import XMLHttpRequest as _XHR\nexcept Exception:\n    _XHR = None\n\nclass Resposta:\n    \"\"\"Resposta HTTP, no mesmo formato do requests.\"\"\"\n    def __init__(self, status_code, text, headers, url):\n        self.status_code = status_code\n        self.text = text\n        self.headers = headers\n        self.url = url\n    @property\n    def ok(self):\n        return 200 <= self.status_code < 300\n    def json(self):\n        return json.loads(self.text)\n    def __repr__(self):\n        return \"<Resposta [%s]>\" % self.status_code\n\nclass Cliente:\n    \"\"\"Cliente HTTP síncrono, com a mesma cara do requests.\"\"\"\n    def __init__(self, base):\n        self.base = base.rstrip(\"/\")\n        self.chamadas = []\n    def _url(self, caminho, params=None):\n        url = caminho if caminho.startswith(\"http\") else self.base + (\"\" if caminho.startswith(\"/\") else \"/\") + caminho\n        if params:\n            sep = \"&\" if \"?\" in url else \"?\"\n            url = url + sep + urlencode({k: v for k, v in params.items() if v is not None}, quote_via=quote)\n        return url\n    def get(self, caminho, params=None, headers=None, **kwargs):\n        if _XHR is None:\n            raise RuntimeError(\"cliente HTTP indisponível fora do navegador\")\n        url = self._url(caminho, params)\n        x = _XHR.new()\n        x.open(\"GET\", url, False)\n        for k, v in (headers or {}).items():\n            x.setRequestHeader(str(k), str(v))\n        x.send()\n        brutos = {}\n        for linha in (x.getAllResponseHeaders() or \"\").split(\"\\r\\n\"):\n            if \":\" in linha:\n                k, v = linha.split(\":\", 1)\n                brutos[k.strip().lower()] = v.strip()\n        self.chamadas.append({\"url\": url, \"status\": x.status})\n        return Resposta(x.status, x.responseText, brutos, url)\n\n_BLOCK = {\"js\", \"pyodide\", \"pyodide_js\", \"micropip\", \"pyodide_http\", \"pyscript\"}\n_real_import = builtins.__import__\ndef _safe_import(name, globals=None, locals=None, fromlist=(), level=0):\n    if name.split(\".\")[0] in _BLOCK:\n        raise ImportError(\"módulo não permitido nesta atividade: \" + name)\n    return _real_import(name, globals, locals, fromlist, level)\ndef _eq(a, b):\n    if isinstance(a, bool) or isinstance(b, bool):\n        return type(a) == type(b) and a == b\n    if isinstance(a, (int, float)) and isinstance(b, (int, float)):\n        return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)\n    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):\n        return type(a) == type(b) and len(a) == len(b) and all(_eq(x, y) for x, y in zip(a, b))\n    if isinstance(a, dict) and isinstance(b, dict):\n        return set(a.keys()) == set(b.keys()) and all(_eq(a[k], b[k]) for k in a)\n    return a == b\ndef _short(v, n=160):\n    s = repr(v)\n    return s if len(s) <= n else s[:n] + \"...\"\nclass _Guard:\n    def __enter__(self):\n        self.buf = io.StringIO(); self.old = sys.stdout; sys.stdout = self.buf\n        builtins.__import__ = _safe_import\n        return self\n    def __exit__(self, *a):\n        builtins.__import__ = _real_import; sys.stdout = self.old\n        return False\ndef run_examples(code, tests_json):\n    carga = json.loads(tests_json)\n    if isinstance(carga, dict):\n        tests = carga.get(\"tests\", [])\n        base = carga.get(\"base\"); token = carga.get(\"token\", \"\")\n    else:\n        tests, base, token = carga, None, \"\"\n    out = {\"error\": None, \"results\": [], \"stdout\": \"\"}\n    with _Guard() as g:\n        try:\n            compile(code, \"<seu código>\", \"exec\")\n        except SyntaxError as e:\n            out[\"error\"] = \"Erro de sintaxe na linha %s: %s\" % (e.lineno, e.msg)\n        else:\n            for t in tests:\n                ns = {\"__name__\": \"__main__\"}\n                if base:\n                    ns[\"api\"] = Cliente(base); ns[\"TOKEN\"] = token; ns[\"TOKEN_ERRADO\"] = \"ORDO-INVALIDO\"\n                try:\n                    exec(code, ns)\n                    got = eval(t[\"call\"], ns)\n                    exp = eval(t[\"expected\"], {\"__builtins__\": __builtins__}, {\"TOKEN\": token})\n                    out[\"results\"].append({\"ok\": bool(_eq(got, exp)), \"got\": _short(got)})\n                except Exception as e:\n                    out[\"results\"].append({\"ok\": False, \"got\": (\"%s: %s\" % (type(e).__name__, e))[:200]})\n        out[\"stdout\"] = g.buf.getvalue()[-1500:]\n    return json.dumps(out, ensure_ascii=False)\ndef _amb(spec):\n    return {\"TOKEN\": spec.get(\"token\", \"\"), \"TOKEN_ERRADO\": \"ORDO-INVALIDO\", \"TOKEN_VAZIO\": \"\"}\n\ndef _limites(cli, lim, chamada):\n    n = len(cli.chamadas)\n    if lim.get(\"max_chamadas\") is not None and n > lim[\"max_chamadas\"]:\n        return \"%s fez %d chamadas à API; o limite é %d. Revise o laço.\" % (chamada, n, lim[\"max_chamadas\"])\n    if lim.get(\"min_chamadas\") is not None and n < lim[\"min_chamadas\"]:\n        return \"%s fez só %d chamada(s). Faltou percorrer todas as páginas.\" % (chamada, n)\n    if lim.get(\"limite_max\") is not None:\n        for c in cli.chamadas:\n            for parte in c[\"url\"].split(\"?\")[-1].split(\"&\"):\n                if parte.startswith(\"limite=\"):\n                    try:\n                        v = int(parte.split(\"=\")[1])\n                    except ValueError:\n                        continue\n                    if v > lim[\"limite_max\"]:\n                        return \"%s pediu limite=%d. Nesta operação o limite por página é %d.\" % (chamada, v, lim[\"limite_max\"])\n    return None\n\ndef validar(code, spec_json):\n    spec = json.loads(spec_json)\n    fn = spec[\"fn\"]\n    def res(ok, fb, n=0):\n        return json.dumps({\"ok\": ok, \"feedback\": fb, \"casos\": n}, ensure_ascii=False)\n\n    if spec.get(\"modo\") == \"api\":\n        base = spec[\"base\"]; lim = spec.get(\"limites\", {}); amb = _amb(spec)\n        ns_g = {\"__name__\": \"gabarito\"}\n        exec(spec[\"gabarito\"], ns_g)\n        gab = ns_g[fn]\n        casos = [eval(c, {}, dict(amb)) for c in spec[\"casos\"]]\n        casos = [c if isinstance(c, tuple) else (c,) for c in casos]\n        intervalo = float(spec.get(\"intervalo_s\", 0) or 0)\n        with _Guard():\n            try:\n                compile(code, \"<resposta>\", \"exec\")\n            except SyntaxError as e:\n                return res(False, \"Erro de sintaxe na linha %s: %s\" % (e.lineno, e.msg))\n            ns = {\"__name__\": \"__main__\"}\n            try:\n                exec(code, ns)\n            except Exception as e:\n                return res(False, \"O código quebrou ao carregar: %s: %s\" % (type(e).__name__, e))\n            f = ns.get(fn)\n            if not callable(f):\n                return res(False, \"Não encontrei a função %s().\" % fn)\n            for i, c in enumerate(casos):\n                if intervalo and i:\n                    time.sleep(intervalo)\n                chamada = \"%s(api, %s)\" % (fn, \", \".join(_short(x, 60) for x in c))\n                cli = Cliente(base)\n                try:\n                    got = f(cli, *copy.deepcopy(c))\n                except Exception as e:\n                    return res(False, \"%s deu erro: %s: %s\" % (chamada, type(e).__name__, e), i)\n                esperado = gab(Cliente(base), *copy.deepcopy(c))\n                aviso = _limites(cli, lim, chamada)\n                if aviso:\n                    return res(False, aviso, i)\n                if not _eq(got, esperado):\n                    return res(False, \"%s retornou %s, mas deveria retornar %s\" % (chamada, _short(got), _short(esperado)), i)\n        return res(True, \"Passou em %d cenários contra a API.\" % len(casos), len(casos))\n    ns_g = {\"__name__\": \"gabarito\"}\n    exec(spec[\"gabarito\"], ns_g)\n    gab = ns_g[fn]\n    ns_gen = {\"__name__\": \"gerador\", \"random\": random}\n    exec(spec[\"gerador\"], ns_gen)\n    gerar = ns_gen[\"gerar\"]\n    rnd = random.Random(spec.get(\"seed\", 2026))\n    casos = [eval(c, {}) for c in spec.get(\"casos\", [])]\n    casos += [gerar(rnd) for _ in range(int(spec.get(\"n_aleatorios\", 150)))]\n    casos = [c if isinstance(c, tuple) else (c,) for c in casos]\n    esperados = [gab(*copy.deepcopy(c)) for c in casos]\n    with _Guard():\n        try:\n            compile(code, \"<resposta>\", \"exec\")\n        except SyntaxError as e:\n            return res(False, \"Erro de sintaxe na linha %s: %s\" % (e.lineno, e.msg))\n        ns = {\"__name__\": \"__main__\"}\n        try:\n            exec(code, ns)\n        except Exception as e:\n            return res(False, \"O código quebrou ao carregar: %s: %s\" % (type(e).__name__, e))\n        f = ns.get(fn)\n        if not callable(f):\n            return res(False, \"Não encontrei a função %s().\" % fn)\n        for i, c in enumerate(casos):\n            chamada = \"%s(%s)\" % (fn, \", \".join(_short(x, 80) for x in c))\n            try:\n                got = f(*copy.deepcopy(c))\n            except Exception as e:\n                return res(False, \"%s deu erro: %s: %s\" % (chamada, type(e).__name__, e), i)\n            if not _eq(got, esperados[i]):\n                return res(False, \"%s retornou %s, mas deveria retornar %s\" % (chamada, _short(got), _short(esperados[i])), i)\n    return res(True, \"Passou em %d casos de teste.\" % len(casos), len(casos))\n";
+const LEVELS = {
+  facil: { label: 'Recruta', mult: '×1', cls: 'lv-facil' },
+  medio: { label: 'Agente', mult: '×1,5', cls: 'lv-medio' },
+  dificil: { label: 'Investigador', mult: '×2', cls: 'lv-dificil' }
+};
+const ELEMENTOS = {
+  sangue: { nome: 'Sangue', cor: 'var(--sangue)' }, morte: { nome: 'Morte', cor: 'var(--morte)' },
+  conhecimento: { nome: 'Conhecimento', cor: 'var(--conhecimento)' }, energia: { nome: 'Energia', cor: 'var(--energia)' },
+  medo: { nome: 'Medo', cor: 'var(--medo)' }, orquidea: { nome: 'Orquídea', cor: 'var(--orquidea)' }
+};
+const elPill = e => { const x = ELEMENTOS[e] || ELEMENTOS.medo; return `<span class="el" style="--el:${x.cor}"><i class="sig"></i>${x.nome}</span>`; };
+const PATENTES = [[6000, 'Investigador Paranormal'], [2500, 'Agente'], [0, 'Recruta']];
+const cargoCurto = pts => pts >= 6000 ? 'INVESTIG.' : pts >= 2500 ? 'AGENTE' : 'RECRUTA';
+const patente = pts => PATENTES.find(([min]) => pts >= min)[1];
+const SERAFIM = `<svg viewBox="0 0 460 400" xmlns="http://www.w3.org/2000/svg" aria-label="Silhueta do Serafim Vermelho">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="30%" r="55%"><stop offset="0%" stop-color="#A4161A" stop-opacity=".45"/><stop offset="100%" stop-color="#A4161A" stop-opacity="0"/></radialGradient>
+    <linearGradient id="manto" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#31262A"/><stop offset="65%" stop-color="#171316"/><stop offset="100%" stop-color="#0B0A0C"/></linearGradient>
+    <linearGradient id="pena" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4A3B33"/><stop offset="100%" stop-color="#14100F"/></linearGradient>
+  </defs>
+  <circle cx="230" cy="130" r="185" fill="url(#halo)"/>
+  <circle cx="230" cy="120" r="96" fill="none" stroke="#A4161A" stroke-width="1" opacity=".4"/>
+  <g fill="url(#pena)" stroke="#8A6B3A" stroke-width="1.1" opacity=".95">
+    <path d="M186 142C150 120 96 104 26 108c46 14 74 30 96 50-34-8-66-8-96 2 40 6 70 18 92 34-28 2-50 10-68 24 44-14 92-10 136 8z"/>
+    <path d="M274 142c36-22 90-38 160-34-46 14-74 30-96 50 34-8 66-8 96 2-40 6-70 18-92 34 28 2 50 10 68 24-44-14-92-10-136 8z"/>
+  </g>
+  <g stroke="#6B5540" stroke-width=".7" opacity=".5" fill="none">
+    <path d="M176 152C140 138 96 130 50 132M180 178c-38-6-78-2-116 8M186 204c-30 2-60 10-84 24"/>
+    <path d="M284 152c36-14 80-22 126-20M280 178c38-6 78-2 116 8M274 204c30 2 60 10 84 24"/>
+  </g>
+  <path d="M230 26c36 0 60 30 60 68 0 22-8 38-16 52l18 16-14 12c14 44 26 106 32 182-52 16-108 16-160 0 6-76 18-138 32-182l-14-12 18-16c-8-14-16-30-16-52 0-38 24-68 60-68z"
+        fill="url(#manto)" stroke="#7E6549" stroke-width="1.7" stroke-linejoin="round"/>
+  <path d="M230 48c23 0 40 21 40 46 0 27-18 46-40 46s-40-19-40-46c0-25 17-46 40-46z" fill="#080709"/>
+  <path d="M214 102c6 8 10 11 16 11s10-3 16-11" stroke="#A4161A" stroke-width="1.9" fill="none" opacity=".85"/>
+  <path d="M230 150c-12 14-20 30-22 48 6 10 14 15 22 15s16-5 22-15c-2-18-10-34-22-48z" fill="#1A1519" stroke="#8A7458" stroke-width="1.3"/>
+  <path d="M230 152v58" ststroke="#6E5B4A" stroke="#6E5B4A" stroke-width="1" opacity=".8"/>
+  <g stroke="#A4161A" stroke-width="1.7" fill="none" opacity=".95">
+    <path d="M230 248c9 9 13 18 13 26 0 9-6 15-13 15s-13-6-13-15c0-8 4-17 13-26z"/>
+    <path d="M204 286c11 7 17 16 17 26M256 286c-11 7-17 16-17 26"/>
+  </g>
+  <path d="M150 344c22 14 48 22 80 22s58-8 80-22" stroke="#7E6549" stroke-width="1.2" fill="none" opacity=".65"/>
+  <path d="M168 372l14-14 16 14 16-14 16 14 16-14 16 14 16-14 16 14 16-14 14 14" stroke="#7E6549" stroke-width="1.2" fill="none" opacity=".5"/>
+</svg>`;
+const ART_URL = 'assets/serafim.png';
+function montarArte(el) {
+  if (!el) return;
+  const img = new Image();
+  img.onload = () => { el.innerHTML = ''; img.style.width = '100%'; img.style.display = 'block'; el.appendChild(img); };
+  img.onerror = () => {};
+  img.src = ART_URL;
+}
+function fmtTexto(t) {
+  return String(t || '').split(/\n\s*\n/).map(par => '<p>' + esc(par).replace(/\n/g, '<br>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>') + '</p>').join('');
+}
+const proc = (rd) => `OC-${String(rd.idx).padStart(2, '0')}/${String(rd.total_rounds).padStart(2, '0')} · ${(rd.challenge_key || '').toUpperCase()}`;
+const SIGILO = `<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l14.7 8.5v17L20 37 5.3 28.5v-17z" fill="none" stroke="var(--crimson)" stroke-width="2"/><path d="M20 11.5l8 4.6v9.3l-8 4.6-8-4.6v-9.3z" fill="none" stroke="var(--gold)" stroke-width="1.4"/><circle cx="20" cy="20" r="2.6" fill="var(--crimson-hot)"/></svg>`;
+function seloHTML(marcas) {
+  return `<div class="selo">${marcas.map((m, i) => `<div class="mark ${m.selada ? 'on' : ''}" style="--el:${(ELEMENTOS[m.elemento] || ELEMENTOS.medo).cor}" title="Marca ${i + 1}">
+    <svg viewBox="0 0 40 44"><path d="M20 2l16 9.5v21L20 42 4 32.5v-21z" fill="${m.selada ? 'currentColor' : 'none'}" fill-opacity=".14"
+      stroke="${m.selada ? 'currentColor' : 'rgba(232,224,210,.22)'}" stroke-width="2" style="color:${(ELEMENTOS[m.elemento] || ELEMENTOS.medo).cor}"/></svg>
+    <span>${m.selada ? '✦' : i + 1}</span></div>`).join('')}</div>`;
+}
+const PAL = ['#A4161A', '#C79A2E', '#8A3FD1', '#2E5AAC', '#8D93A0', '#D62828', '#7A3B2E', '#3F6F63'];
+const colorOf = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PAL[h % PAL.length]; };
+const lvPill = (lv, withMult = true) => `<span class="pill ${LEVELS[lv].cls}">${LEVELS[lv].label}${withMult ? ' ' + LEVELS[lv].mult : ''}</span>`;
+const AVATARS = ['💀','📕','⚡','👁','🕯','🗝','⚰','🦴','🌑','🔮','🐍','🦇','🕷','🃏','🧿','🦉','🧪','🕸','🌙','🗡','⛓','🔥','🎭','🌒'];
+const LOGO = `<span class="logo"><span class="dot">${SIGILO}</span>Projeto Orquídea</span>`;
+
+/* ================= Modo demo: backend local compartilhado entre abas ================= */
+function createDemoBackend() {
+  const KEY = 'cab_demo_db_v2';
+  const empty = () => ({ rooms: [], room_secrets: [], players: [], player_secrets: [], rounds: [], scores: [], submissions: [], seq: 1 });
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || empty(); } catch { return empty(); } };
+  const bc = 'BroadcastChannel' in window ? new BroadcastChannel('cab_demo_v2') : null;
+  const subs = new Set();
+  const notify = (t, r) => subs.forEach(h => { if (h.table !== t) return; if (h.col && String(r?.[h.col]) !== h.val) return; h.cb(); });
+  const save = (db, ch) => { localStorage.setItem(KEY, JSON.stringify(db)); ch.forEach(([t, r]) => { notify(t, r); bc?.postMessage([t, r]); }); };
+  if (bc) bc.onmessage = e => notify(e.data[0], e.data[1]);
+  const uuid = () => crypto.randomUUID();
+  const fail = m => ({ data: null, error: { message: m, code: 'P0001' } });
+  const PUBLIC = ['rooms', 'players', 'rounds', 'scores'];
+  const delay = v => new Promise(r => setTimeout(() => r(v), 50));
+  const nowIso = () => new Date().toISOString();
+  const isHost = (db, room, tok) => db.room_secrets.some(s => s.room_id === room && s.host_token === tok);
+  const isPlayer = (db, p, tok) => db.player_secrets.some(s => s.player_id === p && s.token === tok);
+  const endLive = (db, room, ch) => db.rounds.filter(r => r.room_id === room && r.status === 'live').forEach(r => { r.status = 'ended'; if (new Date(r.ends_at) > new Date()) r.ends_at = nowIso(); ch.push(['rounds', r]); });
+  class Q {
+    constructor(t) { this.t = t; this.f = []; this.o = null; this.one = false; }
+    select() { return this; } eq(c, v) { this.f.push([c, v]); return this; } order(c) { this.o = c; return this; }
+    maybeSingle() { this.one = true; return this; } single() { this.one = true; return this; }
+    then(res, rej) {
+      if (!PUBLIC.includes(this.t)) return delay({ data: null, error: { message: 'permission denied', code: '42501' } }).then(res, rej);
+      let rows = load()[this.t].filter(r => this.f.every(([c, v]) => String(r[c]) === String(v)));
+      if (this.o) rows.sort((a, b) => (a[this.o] > b[this.o] ? 1 : a[this.o] < b[this.o] ? -1 : 0));
+      if (this.t === 'scores') rows = rows.map(({ feedback, ...r }) => r);
+      return delay({ data: this.one ? (rows[0] || null) : rows, error: null }).then(res, rej);
+    }
+  }
+  const R = {
+    server_now: () => ({ data: nowIso() }),
+    create_room() {
+      const db = load(), A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let code;
+      do { code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join(''); } while (db.rooms.some(r => r.code === code));
+      const room = { id: uuid(), code, status: 'lobby', current_round_id: null, created_at: nowIso() }, tok = uuid();
+      db.rooms.push(room); db.room_secrets.push({ room_id: room.id, host_token: tok }); save(db, [['rooms', room]]);
+      return { data: [{ room_id: room.id, code, host_token: tok }] };
+    },
+    host_recover({ p_code, p_token }) {
+      const db = load(), room = db.rooms.find(r => r.code === String(p_code).toUpperCase());
+      return room && isHost(db, room.id, p_token) ? { data: room.id } : fail('host_invalido');
+    },
+    join_room({ p_code, p_name, p_avatar }) {
+      const db = load(), room = db.rooms.find(r => r.code === String(p_code).trim().toUpperCase());
+      if (!room) return fail('sala_nao_encontrada');
+      const name = String(p_name || '').trim();
+      if (!name || name.length > 24) return fail('nome_invalido');
+      if (db.players.some(p => p.room_id === room.id && p.name.toLowerCase() === name.toLowerCase())) return fail('nome_em_uso');
+      const pl = { id: uuid(), room_id: room.id, name, avatar: String(p_avatar || '🐞').slice(0, 8), created_at: nowIso() }, tok = uuid();
+      db.players.push(pl); db.player_secrets.push({ player_id: pl.id, token: tok }); save(db, [['players', pl]]);
+      return { data: [{ player_id: pl.id, player_token: tok, room_id: room.id }] };
+    },
+    host_start_round(a) {
+      const db = load(); if (!isHost(db, a.p_room, a.p_token)) return fail('host_invalido');
+      const mult = { facil: 1, medio: 1.5, dificil: 2 }[a.p_level]; if (!mult) return fail('parametros_invalidos');
+      const ch = []; endLive(db, a.p_room, ch);
+      const idx = db.rounds.filter(r => r.room_id === a.p_room).length + 1;
+      const rd = { id: uuid(), room_id: a.p_room, idx, total_rounds: Math.max(a.p_total || idx, idx), challenge_key: a.p_key, title: a.p_title, level: a.p_level, multiplier: mult, story: a.p_story, fn_name: a.p_fn, broken_code: a.p_code, examples: a.p_examples, time_limit_s: a.p_time, status: 'live', started_at: nowIso(), ends_at: new Date(Date.now() + a.p_time * 1000).toISOString() };
+      rd.element = a.p_element || 'medo';
+      db.rounds.push(rd); const room = db.rooms.find(r => r.id === a.p_room); room.current_round_id = rd.id; room.status = 'playing';
+      save(db, [...ch, ['rounds', rd], ['rooms', room]]); return { data: rd.id };
+    },
+    host_end_round({ p_room, p_token }) { const db = load(); if (!isHost(db, p_room, p_token)) return fail('host_invalido'); const ch = []; endLive(db, p_room, ch); save(db, ch); return { data: null }; },
+    host_set_room_status({ p_room, p_token, p_status }) {
+      const db = load(); if (!isHost(db, p_room, p_token)) return fail('host_invalido');
+      const ch = []; endLive(db, p_room, ch); const room = db.rooms.find(r => r.id === p_room); room.status = p_status; ch.push(['rooms', room]);
+      save(db, ch); return { data: null };
+    },
+    submit_answer({ p_player, p_token, p_round, p_code }) {
+      const db = load(); if (!isPlayer(db, p_player, p_token)) return fail('jogador_invalido');
+      const pl = db.players.find(p => p.id === p_player), rd = db.rounds.find(r => r.id === p_round);
+      if (!pl || !rd || rd.room_id !== pl.room_id) return fail('rodada_invalida');
+      if (Date.now() > new Date(rd.ends_at).getTime() + 4000) return fail('rodada_encerrada');
+      if (db.submissions.some(s => s.round_id === rd.id && s.player_id === pl.id)) return fail('ja_enviou');
+      const elapsed = Math.min(rd.time_limit_s * 1000, Date.now() - new Date(rd.started_at).getTime());
+      const sub = { id: db.seq++, round_id: rd.id, room_id: rd.room_id, player_id: pl.id, code: p_code, status: 'pending', feedback: null, score: 0, elapsed_ms: elapsed, submitted_at: nowIso() };
+      const sc = { round_id: rd.id, room_id: rd.room_id, player_id: pl.id, player_name: pl.name, status: 'pending', score: 0, elapsed_ms: elapsed, updated_at: nowIso() };
+      db.submissions.push(sub); db.scores.push(sc); save(db, [['scores', sc]]); return { data: sub.id };
+    },
+    my_result({ p_player, p_token, p_round }) {
+      const db = load(); if (!isPlayer(db, p_player, p_token)) return fail('jogador_invalido');
+      const s = db.submissions.find(x => x.round_id === p_round && x.player_id === p_player);
+      return { data: s ? [{ status: s.status, feedback: s.feedback, score: s.score }] : [] };
+    },
+    host_pending({ p_room, p_token }) {
+      const db = load(); if (!isHost(db, p_room, p_token)) return fail('host_invalido');
+      return { data: db.submissions.filter(s => s.room_id === p_room && s.status === 'pending').slice(0, 40).map(s => ({ id: s.id, round_id: s.round_id, challenge_key: db.rounds.find(r => r.id === s.round_id)?.challenge_key, player_name: db.players.find(p => p.id === s.player_id)?.name, code: s.code })) };
+    },
+    host_set_result({ p_room, p_token, p_submission, p_passed, p_feedback }) {
+      const db = load(); if (!isHost(db, p_room, p_token)) return fail('host_invalido');
+      const s = db.submissions.find(x => x.id === p_submission && x.room_id === p_room); if (!s || s.status !== 'pending') return { data: null };
+      const rd = db.rounds.find(r => r.id === s.round_id);
+      const score = p_passed ? Math.round((1000 + 500 * Math.max(0, 1 - s.elapsed_ms / (rd.time_limit_s * 1000))) * rd.multiplier) : 0;
+      Object.assign(s, { status: p_passed ? 'passed' : 'failed', feedback: String(p_feedback || '').slice(0, 600), score, validated_at: nowIso() });
+      const sc = db.scores.find(x => x.round_id === s.round_id && x.player_id === s.player_id); Object.assign(sc, { status: s.status, score, updated_at: nowIso() });
+      save(db, [['scores', sc]]); return { data: null };
+    },
+    host_round_submissions({ p_room, p_token, p_round }) {
+      const db = load(); if (!isHost(db, p_room, p_token)) return fail('host_invalido');
+      return { data: db.submissions.filter(s => s.round_id === p_round).map(s => ({ id: s.id, player_name: db.players.find(p => p.id === s.player_id)?.name || '?', code: s.code, status: s.status, feedback: s.feedback, score: s.score, elapsed_ms: s.elapsed_ms })).sort((a, b) => b.score - a.score || a.elapsed_ms - b.elapsed_ms) };
+    },
+    host_remove_player({ p_room, p_token, p_player }) {
+      const db = load(); if (!isHost(db, p_room, p_token)) return fail('host_invalido');
+      db.players = db.players.filter(p => p.id !== p_player); db.scores = db.scores.filter(x => x.player_id !== p_player); db.submissions = db.submissions.filter(x => x.player_id !== p_player);
+      save(db, [['players', { room_id: p_room }], ['scores', { room_id: p_room }]]); return { data: null };
+    }
+  };
+  return {
+    from: t => new Q(t),
+    rpc: (n, a) => delay(R[n] ? R[n](a || {}) : fail('funcao_inexistente')),
+    channel() {
+      const hs = [];
+      const ch = {
+        on(_e, cfg, cb) { const [col, val] = (cfg.filter || '').split('=eq.'); hs.push({ table: cfg.table, col: cfg.filter ? col : null, val, cb }); return ch; },
+        subscribe(cb) { hs.forEach(h => subs.add(h)); ch._hs = hs; setTimeout(() => cb && cb('SUBSCRIBED'), 40); return ch; }
+      };
+      return ch;
+    },
+    removeChannel(ch) { (ch._hs || []).forEach(h => subs.delete(h)); }
+  };
+}
+const sb = DEMO ? createDemoBackend() : supabase.createClient(SB_URL, SB_KEY);
+const app = document.getElementById('app');
+
+/* ================= Cena 3D (pixel art + 3D, no estilo Enigma do Medo) ================= */
+const CORES3D = { sangue: 0xA4161A, morte: 0x8D93A0, conhecimento: 0xC79A2E, energia: 0x8A3FD1, medo: 0x2E5AAC, orquidea: 0xD62828 };
+const ORDEM_EL = ['conhecimento', 'morte', 'energia', 'sangue', 'medo', 'orquidea'];
+const PALETA3D = [0xC79A2E, 0xA4161A, 0x8A3FD1, 0x2E5AAC, 0x8D93A0, 0xD62828, 0x3F6F63, 0x7A3B2E];
+
+function criarSala3D(variante = 'sala') {
+  if (!window.THREE) return null;
+  let gl;
+  try { gl = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); } catch { return null; }
+  const raiz = document.createElement('div');
+  raiz.className = 'cena3d' + (variante === 'mesa' ? ' cena-mesa' : '');
+  document.body.insertBefore(raiz, document.body.firstChild);
+  const ESCALA_PADRAO = variante === 'mesa' ? 5 : 4;
+  let ESCALA = ESCALA_PADRAO;
+  gl.setPixelRatio(1);
+  gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.1;
+  gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.BasicShadowMap;
+  raiz.appendChild(gl.domElement);
+
+  const cena = new THREE.Scene();
+  cena.background = new THREE.Color(0x07060A);
+  cena.fog = new THREE.FogExp2(0x140F16, 0.03);
+  const D = variante === 'mesa' ? 6.2 : 8.2;
+  let asp = innerWidth / innerHeight;
+  const cam = new THREE.OrthographicCamera(-D * asp, D * asp, D, -D, 0.1, 200);
+  const mat = (c, r = 1) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+
+  const raioChao = variante === 'mesa' ? 4.5 : 8.2;
+  const chao = new THREE.Group();
+  for (let x = -9; x <= 9; x++) for (let z = -9; z <= 9; z++) {
+    if (Math.hypot(x, z) > raioChao) continue;
+    const h = 0.22 + Math.random() * 0.06;
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.96, h, 0.96),
+      mat(new THREE.Color(0x3B343A).offsetHSL(0, 0, (Math.random() - .5) * .06), .95));
+    t.position.set(x, -h / 2, z); t.receiveShadow = true; chao.add(t);
+  }
+  cena.add(chao);
+
+  const selo = new THREE.Group();
+  const anel = (r, c, o) => {
+    const p = [];
+    for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; p.push(new THREE.Vector3(Math.cos(a) * r, .02, Math.sin(a) * r)); }
+    return new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o }));
+  };
+  const rs = variante === 'mesa' ? 3.4 : 5.2;
+  selo.add(anel(rs + .4, 0xA4161A, .75), anel(rs - .3, 0xC79A2E, .35));
+  const hex = [];
+  for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI * 2 - Math.PI / 2; hex.push(new THREE.Vector3(Math.cos(a) * rs, .02, Math.sin(a) * rs)); }
+  selo.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(hex), new THREE.LineBasicMaterial({ color: 0xA4161A, transparent: true, opacity: .9 })));
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2 - Math.PI / 2, b = ((i + 2) % 6) / 6 * Math.PI * 2 - Math.PI / 2;
+    selo.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(Math.cos(a) * rs, .02, Math.sin(a) * rs), new THREE.Vector3(Math.cos(b) * rs, .02, Math.sin(b) * rs)]),
+      new THREE.LineBasicMaterial({ color: 0x7A1114, transparent: true, opacity: .5 })));
+  }
+  cena.add(selo);
+
+  const marcas = [];
+  if (variante === 'sala') {
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 - Math.PI / 2, r = 6.6, g = new THREE.Group();
+      g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      const pil = new THREE.Mesh(new THREE.CylinderGeometry(.46, .58, 2.6, 6), mat(0x584C48, .9));
+      pil.position.y = 1.3; pil.castShadow = true; g.add(pil);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(.75, .85, .3, 6), mat(0x241E20, .95));
+      base.position.y = .15; g.add(base);
+      const cor = CORES3D[ORDEM_EL[i]];
+      const chama = new THREE.Group(); chama.position.y = 2.75;
+      const linguas = [];
+      const camadas = [
+        { r: .34, h: 1.05, c: cor, o: .55 },
+        { r: .24, h: .78, c: 0xF2C66A, o: .7 },
+        { r: .13, h: .5, c: 0xFFF0C4, o: .9 }
+      ];
+      camadas.forEach((c, k) => {
+        const l = new THREE.Mesh(new THREE.ConeGeometry(c.r, c.h, 6),
+          new THREE.MeshBasicMaterial({ color: c.c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        l.position.y = c.h / 2 + k * .04; l.userData = { base: c.o, fase: Math.random() * 6, h: c.h };
+        chama.add(l); linguas.push(l);
+      });
+      g.add(chama);
+      const brasa = new THREE.Mesh(new THREE.IcosahedronGeometry(.18, 0), new THREE.MeshBasicMaterial({ color: cor }));
+      brasa.position.y = 2.72; g.add(brasa);
+      const luz = new THREE.PointLight(cor, 0, 13, 1.7); luz.position.y = 3.1; g.add(luz);
+      cena.add(g);
+      marcas.push({ g, chama, linguas, brasa, luz, cor, fase: Math.random() * 6 });
+    }
+  }
+
+  const paredes = new THREE.Group();
+  if (variante === 'sala') {
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2, r = 11.5;
+      const p = new THREE.Mesh(new THREE.BoxGeometry(7.4, 7, .7), mat(0x332D33, .95));
+      p.position.set(Math.cos(a) * r, 3.5, Math.sin(a) * r); p.lookAt(0, 3.5, 0);
+      p.receiveShadow = true; p.castShadow = true; p.userData.dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      paredes.add(p);
+      const tocha = new THREE.PointLight(0xD98A3A, 3.2, 11, 2);
+      tocha.position.set(Math.cos(a) * (r - 1.2), 4.2, Math.sin(a) * (r - 1.2));
+      paredes.add(tocha);
+    }
+    cena.add(paredes);
+  }
+
+  // sigilos originais, desenhados em pixel (32x32) — um por elemento
+  function sigiloTextura(elemento) {
+    const c = document.createElement('canvas'); c.width = c.height = 48;
+    const x = c.getContext('2d');
+    const cor = '#' + CORES3D[elemento].toString(16).padStart(6, '0');
+    x.clearRect(0, 0, 48, 48);
+    x.fillStyle = cor;
+    const px = (a, b, w = 2, h = 2) => x.fillRect(Math.round(a), Math.round(b), w, h);
+    const linha = (x1, y1, x2, y2, esp = 2) => {
+      const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+      for (let i = 0; i <= n; i++) px(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n, esp, esp);
+    };
+    const arco = (raio, de, ate, esp = 2) => {
+      for (let a = de; a <= ate; a += 2) { const r = a * Math.PI / 180; px(24 + Math.cos(r) * raio, 24 + Math.sin(r) * raio, esp, esp); }
+    };
+    if (elemento === 'sangue') {          // cruz invertida, braço largo embaixo
+      linha(24, 4, 24, 44, 3);
+      linha(12, 16, 36, 16, 3);
+      linha(8, 36, 40, 36, 3);
+      px(6, 34, 4, 6); px(38, 34, 4, 6);
+    }
+    if (elemento === 'energia') {         // seta ascendente com alas em V
+      linha(24, 6, 16, 26, 3); linha(24, 6, 30, 22, 3);
+      linha(24, 14, 24, 44, 3);
+      linha(6, 22, 18, 34, 3); linha(18, 34, 24, 26, 3);
+      linha(42, 22, 30, 34, 3); linha(30, 34, 24, 26, 3);
+      linha(14, 30, 24, 44, 2); linha(34, 30, 24, 44, 2);
+    }
+    if (elemento === 'conhecimento') {    // espiral radiada com haste
+      for (let a = 0, r = 4; a < 900; a += 6, r += 0.052) {
+        const rad = a * Math.PI / 180; px(24 + Math.cos(rad) * r, 24 + Math.sin(rad) * r, 2, 2);
+      }
+      linha(24, 2, 24, 46, 2);
+      linha(8, 10, 40, 38, 2); linha(40, 10, 8, 38, 2);
+    }
+    if (elemento === 'medo') {            // olho fechado dentro do círculo partido
+      arco(18, 200, 340, 2); arco(18, 20, 160, 2);
+      arco(11, 190, 350, 2);
+      linha(14, 24, 24, 30, 2); linha(24, 30, 34, 24, 2);
+      px(22, 14, 4, 4);
+      linha(24, 34, 24, 44, 2);
+    }
+    if (elemento === 'morte') {           // cruz de traço quebrado sobre a lápide
+      linha(24, 6, 24, 42, 3);
+      linha(13, 18, 35, 18, 3);
+      arco(17, 200, 340, 2);
+      px(14, 40, 4, 4); px(30, 40, 4, 4);
+    }
+    if (elemento === 'orquidea') {        // seis pétalas convergindo no núcleo
+      for (let a = 0; a < 360; a += 60) {
+        const r = a * Math.PI / 180;
+        for (let d = 5; d <= 19; d++) {
+          const w = d < 14 ? 3 : 2;
+          px(24 + Math.cos(r) * d + Math.sin(r) * Math.sin(d / 3) * 1.5,
+             24 + Math.sin(r) * d - Math.cos(r) * Math.sin(d / 3) * 1.5, w, w);
+        }
+      }
+      arco(21, 0, 360, 1);
+      px(21, 21, 6, 6);
+    }
+    const tx = new THREE.CanvasTexture(c);
+    tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.NearestFilter;
+    return tx;
+  }
+  const sigilos = {};
+  ORDEM_EL.forEach(e => sigilos[e] = sigiloTextura(e));
+  const sigilo = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6),
+    new THREE.MeshBasicMaterial({ map: sigilos[ORDEM_EL[0]], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sigilo.position.set(0, 4.6, 0); cena.add(sigilo);
+
+  const lona = document.createElement('canvas'); lona.width = 256; lona.height = 320;
+  const ctx = lona.getContext('2d');
+  const textura = new THREE.CanvasTexture(lona);
+  textura.magFilter = THREE.NearestFilter; textura.minFilter = THREE.NearestFilter;
+  const doc = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 5.25),
+    new THREE.MeshBasicMaterial({ map: textura, transparent: true, opacity: 0, side: THREE.DoubleSide, fog: false }));
+  doc.position.set(0, 4.1, 0); cena.add(doc);
+  const luzDoc = new THREE.PointLight(0xE8C77A, 0, 9, 2); cena.add(luzDoc);
+
+  function quebrar(texto, largura, fonte) {
+    ctx.font = fonte;
+    const palavras = String(texto || '').replace(/\*\*/g, '').replace(/`/g, '').split(/\s+/);
+    const linhas = []; let atual = '';
+    palavras.forEach(w => {
+      const teste = atual ? atual + ' ' + w : w;
+      if (ctx.measureText(teste).width > largura) { if (atual) linhas.push(atual); atual = w; } else atual = teste;
+    });
+    if (atual) linhas.push(atual);
+    return linhas;
+  }
+  function desenharDoc(d) {
+    ctx.fillStyle = '#E4D9C3'; ctx.fillRect(0, 0, 256, 320);
+    ctx.fillStyle = 'rgba(60,45,35,.10)';
+    for (let i = 0; i < 1200; i++) ctx.fillRect(Math.random() * 256 | 0, Math.random() * 320 | 0, 2, 2);
+    // manchas de café e borda queimada
+    ctx.fillStyle = 'rgba(120,80,40,.10)';
+    ctx.beginPath(); ctx.arc(210, 60, 26, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#8A7458'; ctx.lineWidth = 4; ctx.strokeRect(10, 10, 236, 300);
+    // cabeçalho
+    ctx.fillStyle = '#A4161A'; ctx.fillRect(22, 26, 212, 10);
+    ctx.fillStyle = '#3A322C'; ctx.fillRect(22, 44, 120, 6);
+    ctx.fillRect(22, 56, 80, 6);
+    // número da ocorrência, grande
+    ctx.fillStyle = '#1E1A18'; ctx.font = 'bold 54px monospace';
+    ctx.fillText('OC' + String(d.idx).padStart(2, '0'), 22, 118);
+    ctx.fillStyle = '#7A6248'; ctx.font = '16px monospace';
+    ctx.fillText(String(d.nivel || '').toUpperCase(), 24, 142);
+    // linhas do "texto"
+    ctx.fillStyle = 'rgba(58,50,44,.55)';
+    let y = 164;
+    for (let i = 0; i < 9; i++) { ctx.fillRect(24, y, 150 + Math.random() * 60, 5); y += 14; }
+    // carimbo
+    ctx.save(); ctx.translate(170, 268); ctx.rotate(-.16);
+    ctx.strokeStyle = 'rgba(164,22,26,.8)'; ctx.lineWidth = 4; ctx.strokeRect(-62, -22, 124, 44);
+    ctx.fillStyle = 'rgba(164,22,26,.85)'; ctx.font = 'bold 15px monospace'; ctx.fillText('CONFIDENCIAL', -56, 6);
+    ctx.restore();
+    textura.needsUpdate = true;
+  }
+
+  const ampulheta = new THREE.Group();
+  const vidro = new THREE.MeshStandardMaterial({ color: 0xE8E0D2, transparent: true, opacity: .2, roughness: .3 });
+  const matAreia = new THREE.MeshBasicMaterial({ color: 0xE3A21A });
+  const cima = new THREE.Mesh(new THREE.ConeGeometry(.5, .9, 6), vidro); cima.position.y = .95; cima.rotation.x = Math.PI;
+  const baixo = new THREE.Mesh(new THREE.ConeGeometry(.5, .9, 6), vidro); baixo.position.y = .05;
+  const areiaCima = new THREE.Mesh(new THREE.ConeGeometry(.44, .78, 6), matAreia); areiaCima.position.y = .92; areiaCima.rotation.x = Math.PI;
+  const areiaBaixo = new THREE.Mesh(new THREE.ConeGeometry(.44, .1, 6), matAreia); areiaBaixo.position.y = .06;
+  const fio = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .5, 4), matAreia); fio.position.y = .55;
+  const madeira = new THREE.MeshStandardMaterial({ color: 0x6B5136, roughness: .9 });
+  const tampa = new THREE.Mesh(new THREE.BoxGeometry(1.3, .14, 1.3), madeira); tampa.position.y = 1.44;
+  const pe = new THREE.Mesh(new THREE.BoxGeometry(1.3, .14, 1.3), madeira); pe.position.y = -.04;
+  const luzAmp = new THREE.PointLight(0xE3A21A, 0, 7, 2); luzAmp.position.y = 1;
+  ampulheta.add(cima, baixo, areiaCima, areiaBaixo, fio, tampa, pe, luzAmp);
+  ampulheta.visible = false; ampulheta.scale.setScalar(variante === 'mesa' ? 2.9 : 1.35);
+  cena.add(ampulheta);
+
+  // esfera central e ritual final
+  const nucleo = new THREE.Group(); cena.add(nucleo);
+  const esfera = new THREE.Mesh(new THREE.IcosahedronGeometry(.55, 1),
+    new THREE.MeshBasicMaterial({ color: 0x6B1418, transparent: true, opacity: .5 }));
+  esfera.position.y = 1.6; nucleo.add(esfera);
+  const luzNucleo = new THREE.PointLight(0xD62828, .6, 14, 2); luzNucleo.position.y = 1.6; nucleo.add(luzNucleo);
+  const petalas = [];
+  for (let i = 0; i < 6; i++) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6),
+      new THREE.MeshBasicMaterial({ color: i % 2 ? 0xD62828 : 0xA4161A, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const a = i / 6 * Math.PI * 2;
+    p.scale.set(.32, .1, 1.5);
+    p.position.set(Math.cos(a) * .9, 1.6, Math.sin(a) * .9);
+    p.rotation.y = -a;
+    nucleo.add(p); petalas.push(p);
+  }
+  const feixes = [];
+  for (let i = 0; i < 6; i++) {
+    const f = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 1, 4),
+      new THREE.MeshBasicMaterial({ color: CORES3D[ORDEM_EL[i]], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    cena.add(f); feixes.push(f);
+  }
+
+  cena.add(new THREE.AmbientLight(0x35304A, 1));
+  const lua = new THREE.DirectionalLight(0x8FA2D0, .75); lua.position.set(-8, 14, -6);
+  lua.castShadow = true; lua.shadow.mapSize.set(512, 512); cena.add(lua);
+  const lanterna = new THREE.PointLight(0xF0B060, 3.6, 18, 1.7); lanterna.position.set(0, 3.6, 0); cena.add(lanterna);
+
+  const pts = new Float32Array(240 * 3);
+  for (let i = 0; i < 240; i++) { pts[i * 3] = (Math.random() - .5) * 20; pts[i * 3 + 1] = Math.random() * 9; pts[i * 3 + 2] = (Math.random() - .5) * 20; }
+  const geoPo = new THREE.BufferGeometry(); geoPo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+  const poeira = new THREE.Points(geoPo, new THREE.PointsMaterial({ color: 0xC9B79A, size: .09, transparent: true, opacity: .45 }));
+  cena.add(poeira);
+
+  // placas com nome, desenhadas em pixel
+  function placa(texto, pontos, cargo, cor) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 152;
+    const x = c.getContext('2d');
+    x.fillStyle = 'rgba(10,8,12,.94)'; x.fillRect(0, 0, 512, 152);
+    x.strokeStyle = cor; x.lineWidth = 6; x.strokeRect(4, 4, 504, 144);
+    x.fillStyle = cor; x.fillRect(4, 4, 12, 144);
+    x.fillStyle = '#F4EEE2'; x.font = 'bold 50px monospace';
+    x.fillText(String(texto).toUpperCase().slice(0, 13), 30, 60);
+    x.fillStyle = '#FFD98A'; x.font = 'bold 44px monospace';
+    x.fillText(String(pontos).toUpperCase(), 30, 116);
+    const largPts = x.measureText(String(pontos).toUpperCase()).width;
+    x.fillStyle = cor; x.fillRect(38 + largPts, 92, 3, 28);
+    x.fillStyle = '#E8E0D2'; x.font = 'bold 36px monospace';
+    x.fillText(String(cargo).toUpperCase(), 54 + largPts, 114);
+    const t = new THREE.CanvasTexture(c);
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
+    return t;
+  }
+
+  // quadro de agentes: barras 3D que crescem
+  const quadro = new THREE.Group(); quadro.visible = false; cena.add(quadro);
+  const fundoQuadro = new THREE.Mesh(new THREE.PlaneGeometry(21, 10.5),
+    new THREE.MeshBasicMaterial({ color: 0x0B0910, transparent: true, opacity: .88, fog: false }));
+  fundoQuadro.position.set(0, 3.9, 6.2); quadro.add(fundoQuadro);
+  const moldura = new THREE.Mesh(new THREE.PlaneGeometry(21.4, 10.9),
+    new THREE.MeshBasicMaterial({ color: 0xA4161A, transparent: true, opacity: .35, fog: false }));
+  moldura.position.set(0, 3.9, 6.1); quadro.add(moldura);
+  let barras = [];
+  function montarQuadro(lista) {
+    for (let i = quadro.children.length - 1; i >= 0; i--) {
+      const o = quadro.children[i];
+      if (o === fundoQuadro || o === moldura) continue;
+      quadro.remove(o); o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose();
+    }
+    barras = [];
+    const linhas = Math.min(6, (lista || []).length);
+    if (!linhas) return;
+    // layout calculado pela tela: cabe na largura e na altura, sem invadir a sala
+    const meiaLarg = D * (innerWidth / innerHeight) * .86;   // margem de segurança nas bordas
+    const RAZAO = 512 / 152, ALTURA_UTIL = 7.4, CENTRO_Y = 4.9, Z = 8.5;
+    const espaco = Math.min(1.5, ALTURA_UTIL / linhas);
+    let alturaPlaca = espaco * .82;
+    let larguraPlaca = alturaPlaca * RAZAO;
+    const larguraMax = Math.min(6.4, meiaLarg * .5);
+    if (larguraPlaca > larguraMax) { larguraPlaca = larguraMax; alturaPlaca = larguraPlaca / RAZAO; }
+    const esqPlaca = -meiaLarg + larguraPlaca / 2;
+    const inicioBarra = esqPlaca + larguraPlaca / 2 + .6;
+    const barraMax = Math.max(2, meiaLarg - .4 - inicioBarra);
+    const topo = CENTRO_Y + (linhas - 1) * espaco / 2;
+    const max = Math.max(1, ...lista.map(l => l.total));
+    fundoQuadro.geometry.dispose(); moldura.geometry.dispose();
+    fundoQuadro.geometry = new THREE.PlaneGeometry(meiaLarg * 2 + .9, linhas * espaco + 1.4);
+    moldura.geometry = new THREE.PlaneGeometry(meiaLarg * 2 + 1.2, linhas * espaco + 1.7);
+    fundoQuadro.position.set(0, CENTRO_Y, Z - .3);
+    moldura.position.set(0, CENTRO_Y, Z - .4);
+    lista.slice(0, linhas).forEach((l, i) => {
+      const cor = new THREE.Color(PALETA3D[i % PALETA3D.length]);
+      const y = topo - i * espaco;
+      const barra = new THREE.Mesh(new THREE.BoxGeometry(1, alturaPlaca * .62, .4),
+        new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: .45, roughness: .8 }));
+      barra.position.set(inicioBarra, y, Z);
+      barra.scale.x = .01;
+      barra.userData.alvo = Math.max(.6, (l.total / max) * barraMax);
+      barra.userData.inicio = inicioBarra;
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(larguraPlaca, alturaPlaca),
+        new THREE.MeshBasicMaterial({ map: placa(l.name, l.total + ' PTS', cargoCurto(l.total), '#' + cor.getHexString()), transparent: true, fog: false }));
+      pl.position.set(esqPlaca, y, Z + .2);
+      quadro.add(barra, pl);
+      barras.push({ barra, placa: pl, l });
+    });
+  }
+
+  // ranking final: coluna lateral compacta, deixando a orquídea livre no centro
+  const podio = new THREE.Group(); podio.visible = false; cena.add(podio);
+  let colunas = [];
+  function montarPodio(lista) {
+    for (let i = podio.children.length - 1; i >= 0; i--) {
+      const o = podio.children[i];
+      podio.remove(o); o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose();
+    }
+    colunas = [];
+    const cores = [0xD62828, 0xC79A2E, 0x8D93A0, 0x8A3FD1, 0x2E5AAC];
+    const meiaLarg = D * (innerWidth / innerHeight) * .86, RAZAO = 512 / 152, Z = 8;
+    const itens = (lista || []).filter(Boolean).slice(0, 5);
+    if (!itens.length) return;
+    let larg = Math.min(6, meiaLarg * .44);
+    let alt = larg / RAZAO;
+    const espaco = alt * 1.5;
+    const xPlaca = -meiaLarg + larg / 2 + .4;
+    const topo = 2.6 + (itens.length - 1) * espaco / 2;
+    itens.forEach((p, i) => {
+      const cor = cores[i % cores.length], y = topo - i * espaco;
+      const pl = new THREE.Mesh(new THREE.PlaneGeometry(larg, alt),
+        new THREE.MeshBasicMaterial({ map: placa((i + 1) + '. ' + p.name, p.total + ' PTS', cargoCurto(p.total), '#' + new THREE.Color(cor).getHexString()), transparent: true, fog: false }));
+      pl.position.set(xPlaca, y, Z);
+      pl.scale.setScalar(.01);
+      const bloco = new THREE.Mesh(new THREE.BoxGeometry(.22, alt * .85, .22),
+        new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: .6, roughness: .8 }));
+      bloco.position.set(xPlaca - larg / 2 - .45, y, Z);
+      podio.add(bloco, pl);
+      colunas.push({ bloco, placa: pl, pos: i + 1 });
+    });
+  }
+
+  const fagulhas = [];
+  function fagulha(indice) {
+    const m = marcas[indice] || marcas[0]; if (!m) return;
+    const f = new THREE.Mesh(new THREE.IcosahedronGeometry(.13, 0), new THREE.MeshBasicMaterial({ color: 0xE8C77A, transparent: true }));
+    f.position.set((Math.random() - .5) * 4, .4, (Math.random() - .5) * 4);
+    cena.add(f); fagulhas.push({ f, t: 0, alvo: m.g.position.clone().setY(2.9) });
+  }
+
+  let estado = { fase: 'lobby', ativo: -1, marcas: [], tempoFrac: 1, doc: null };
+  const olharAtual = new THREE.Vector3(0, 1.2, 0);
+  let tEntradaFim = 0;
+  let rodando = true, quadros = 0, t0 = performance.now(), fpsMedio = 60;
+  const relogio = new THREE.Clock();
+
+  function loop() {
+    if (!rodando) return;
+    const t = relogio.getElapsedTime();
+    const naOcorrencia = estado.fase === 'ocorrencia';
+    const fase = estado.fase;
+    escalaPara(fase);
+    const raio = variante === 'mesa' ? 10 : 15;
+    const giro = naOcorrencia ? .012 : .045;
+    // posição desejada da câmera muda com a fase e é interpolada (transição suave)
+    let destinoCam, alvoOlhar;
+    if (variante === 'sala' && (fase === 'quadro' || fase === 'fim')) {
+      destinoCam = fase === 'fim' ? new THREE.Vector3(1.6, 5.4, 16) : new THREE.Vector3(0, 6.2, 16);
+      alvoOlhar = new THREE.Vector3(fase === 'fim' ? -.4 : 0, fase === 'fim' ? 2.6 : 3.9, 0);
+    } else {
+      destinoCam = variante === 'mesa'
+        ? new THREE.Vector3(9 + Math.sin(t * .12) * .6, 7.5, 11)
+        : new THREE.Vector3(Math.cos(t * giro) * raio, 12 + Math.sin(t * .3) * .2, Math.sin(t * giro) * raio);
+      alvoOlhar = new THREE.Vector3(0, variante === 'mesa' ? 2 : 1.2, 0);
+    }
+    cam.position.lerp(destinoCam, fase === 'quadro' || fase === 'fim' ? .035 : .18);
+    olharAtual.lerp(alvoOlhar, .06);
+    cam.lookAt(olharAtual);
+    const zoomAlvo = 1;
+    cam.zoom += (zoomAlvo - cam.zoom) * .04; cam.updateProjectionMatrix();
+
+    // quadro de agentes
+    quadro.visible = variante === 'sala' && fase === 'quadro';
+    if (quadro.visible) barras.forEach((b, i) => {
+      b.barra.scale.x += (b.barra.userData.alvo - b.barra.scale.x) * (.04 + i * .002);
+      b.barra.position.x = b.barra.userData.inicio + b.barra.scale.x / 2;
+      b.barra.material.emissiveIntensity = .4 + Math.sin(t * 3 + i) * .08;
+    });
+    // pódio
+    if (fase === 'fim' && !podio.visible) tEntradaFim = t;
+    podio.visible = variante === 'sala' && fase === 'fim';
+    if (podio.visible) colunas.forEach((c, i) => {
+      const alvo = Math.min(1, Math.max(0, (t - tEntradaFim) * 1.2 - i * .3));
+      c.placa.scale.setScalar(c.placa.scale.x + (alvo - c.placa.scale.x) * .12);
+      c.bloco.material.emissiveIntensity = .5 + Math.sin(t * 3 + i) * .15;
+    });
+    selo.rotation.y = t * .02; poeira.rotation.y = t * .012;
+    const olho = cam.position.clone().normalize();
+    const semParedes = variante === 'sala' && (fase === 'quadro' || fase === 'fim');
+    paredes.children.forEach(o => { if (o.userData.dir) o.visible = !semParedes && o.userData.dir.dot(olho) < .25; });
+    lanterna.intensity = 3.6 * (1 + Math.sin(t * 9) * .06 + Math.sin(t * 23) * .03);
+
+    marcas.forEach((m, i) => {
+      const ativo = i === estado.ativo && naOcorrencia;
+      const selada = estado.marcas[i] === true, falhou = estado.marcas[i] === 'falhou';
+      const alvoI = selada ? 7.5 + Math.sin(t * 7 + m.fase) * .9 : ativo ? 4.5 + Math.sin(t * 4 + m.fase) * 1.6 : falhou ? 1.4 : .25;
+      m.luz.intensity += (alvoI - m.luz.intensity) * .08;
+      const aceso = selada || ativo;
+      m.linguas.forEach((l, k) => {
+        const tremor = 1 + Math.sin(t * (7 + k * 3) + l.userData.fase) * .18 + Math.sin(t * (17 + k * 5)) * .08;
+        const alvoO = aceso ? l.userData.base : falhou ? .18 : .06;
+        l.material.opacity += (alvoO - l.material.opacity) * .1;
+        l.scale.set(tremor * .9, aceso ? tremor : .5, tremor * .9);
+        l.position.x = Math.sin(t * (3 + k) + l.userData.fase) * .04;
+        l.position.z = Math.cos(t * (2.4 + k) + l.userData.fase) * .04;
+      });
+      m.chama.rotation.y = t * .8 + i;
+      m.brasa.material.color.setHex(aceso ? m.cor : 0x3A3238);
+      m.g.position.y = ativo ? Math.sin(t * 2) * .05 : 0;
+    });
+
+    const mostrar = naOcorrencia && !!estado.doc;
+    const mostrarDoc3d = mostrar && variante === 'sala';
+    const m = marcas[estado.ativo];
+    const destino = variante === 'mesa' ? new THREE.Vector3(-2, 3.4, 0)
+      : (m ? m.g.position.clone().multiplyScalar(.62).setY(5.1) : new THREE.Vector3(0, 5.1, 0));
+    if (variante === 'sala') {
+      const tela = destino.clone().project(cam);
+      if (tela.x < 0.12) { destino.x = -destino.x; destino.z = -destino.z; }
+    }
+    doc.position.lerp(destino, .05);
+    doc.material.opacity += ((mostrarDoc3d ? 1 : 0) - doc.material.opacity) * .06;
+    doc.visible = doc.material.opacity > .02;
+    doc.lookAt(cam.position.x, doc.position.y, cam.position.z);
+    luzDoc.position.set(doc.position.x, doc.position.y + .3, doc.position.z);
+    luzDoc.intensity += ((mostrarDoc3d ? 3.4 : 0) - luzDoc.intensity) * .06;
+
+    ampulheta.visible = mostrar;
+    if (mostrar) {
+      const alvoAmp = variante === 'mesa' ? new THREE.Vector3(3.6, 1.1, 1.6)
+        : (m ? new THREE.Vector3(m.g.position.x * .72, .3, m.g.position.z * .72) : new THREE.Vector3(2, .3, 0));
+      ampulheta.position.lerp(alvoAmp, .06);
+      ampulheta.rotation.y = t * .25;
+      const f = Math.max(0, Math.min(1, estado.tempoFrac));
+      areiaCima.scale.set(f, f, f); areiaCima.position.y = .92 - (1 - f) * .3;
+      areiaBaixo.scale.y = Math.max(.1, (1 - f) * 7.5); areiaBaixo.position.y = .06 + (1 - f) * .2;
+      fio.visible = f > .02 && f < .99;
+      luzAmp.intensity = f < .2 ? 3.5 + Math.sin(t * 12) * 1.5 : 1.5;
+      matAreia.color.setHex(f < .2 ? 0xD62828 : 0xE3A21A);
+    }
+
+    // sigilo do elemento da ocorrência
+    if (estado.doc && estado.doc.elemento && sigilos[estado.doc.elemento]) sigilo.material.map = sigilos[estado.doc.elemento];
+    const mostrarSigilo = naOcorrencia && !!m;
+    sigilo.material.opacity += ((mostrarSigilo ? .9 : 0) - sigilo.material.opacity) * .05;
+    sigilo.visible = sigilo.material.opacity > .02;
+    if (m) sigilo.position.lerp(new THREE.Vector3(m.g.position.x, 4.6 + Math.sin(t * 1.1) * .12, m.g.position.z), .05);
+    sigilo.lookAt(cam.position.x, sigilo.position.y, cam.position.z);
+    sigilo.scale.setScalar(1 + Math.sin(t * 2.2) * .04);
+
+    // ritual: as seis marcas seladas se ligam ao núcleo e abrem a orquídea
+    const seladasN = estado.marcas.filter(x => x === true).length;
+    const ritual = estado.fase === 'fim' && seladasN >= 6;
+    const forca = ritual ? 1 : seladasN / 6;
+    esfera.material.opacity += ((.45 + forca * .5) - esfera.material.opacity) * .04;
+    esfera.scale.setScalar(1 + forca * .9 + Math.sin(t * 2) * .05);
+    esfera.rotation.set(t * .2, t * .3, 0);
+    luzNucleo.intensity += ((.6 + forca * 6 + (ritual ? Math.sin(t * 5) * 1.5 : 0)) - luzNucleo.intensity) * .04;
+    nucleo.rotation.y = t * (ritual ? .35 : .08);
+    petalas.forEach((p, i) => {
+      const abrir = ritual ? 1 : 0;
+      p.material.opacity += ((abrir ? .85 : 0) - p.material.opacity) * .03;
+      const a = i / 6 * Math.PI * 2;
+      const raioP = .9 + abrir * 2.1 + Math.sin(t * 1.5 + i) * .06;
+      p.position.set(Math.cos(a) * raioP, 1.6 + Math.sin(t + i) * .05, Math.sin(a) * raioP);
+      p.scale.set(.34 + abrir * .34, .12, 1.6 + abrir * 1.9);
+    });
+    feixes.forEach((f, i) => {
+      const mm = marcas[i];
+      const ligado = mm && estado.marcas[i] === true;
+      f.material.opacity += (((ligado ? (ritual ? .8 : .35) : 0)) - f.material.opacity) * .05;
+      f.visible = f.material.opacity > .02;
+      if (!mm) return;
+      const a = mm.g.position.clone().setY(2.9), b = new THREE.Vector3(0, 1.6, 0);
+      f.position.copy(a.clone().add(b).multiplyScalar(.5));
+      f.scale.y = a.distanceTo(b);
+      f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    });
+
+    for (let i = fagulhas.length - 1; i >= 0; i--) {
+      const x = fagulhas[i]; x.t += .02;
+      x.f.position.lerp(x.alvo, .06); x.f.material.opacity = 1 - x.t;
+      if (x.t >= 1) { cena.remove(x.f); fagulhas.splice(i, 1); }
+    }
+
+    gl.render(cena, cam);
+    if (++quadros === 120) fpsMedio = 120 / ((performance.now() - t0) / 1000);
+    requestAnimationFrame(loop);
+  }
+  function redimensionar() {
+    asp = innerWidth / innerHeight;
+    cam.left = -D * asp; cam.right = D * asp; cam.top = D; cam.bottom = -D; cam.updateProjectionMatrix();
+    gl.setSize(Math.floor(innerWidth / ESCALA), Math.floor(innerHeight / ESCALA), false);
+  }
+  let ultimaLista = null, ultimaListaFim = null;
+  function escalaPara(fase) {
+    const alvo = (variante === 'sala' && (fase === 'quadro' || fase === 'fim')) ? 2 : ESCALA_PADRAO;
+    if (alvo !== ESCALA) { ESCALA = alvo; redimensionar(); }
+  }
+  redimensionar();
+  addEventListener('resize', () => { redimensionar(); if (ultimaLista) montarQuadro(ultimaLista); if (ultimaListaFim) montarPodio(ultimaListaFim); });
+  loop();
+
+  return {
+    estado(novo) {
+      const antes = estado.doc ? estado.doc.chave : null;
+      estado = Object.assign(estado, novo);
+      if (estado.doc && estado.doc.chave !== antes) desenharDoc(estado.doc);
+    },
+    fagulha,
+    quadro(l) { ultimaLista = l; montarQuadro(l); },
+    podio(l) { ultimaListaFim = l; montarPodio(l); },
+    fps: () => fpsMedio,
+    destruir() { rodando = false; removeEventListener('resize', redimensionar); try { gl.dispose(); } catch {} raiz.remove(); }
+  };
+}
+
+/* dossiê em 3D pixel: papel com textura desenhada, inclinado e rolável */
+function criarDossie3D(el) {
+  if (!window.THREE || !el) return null;
+  let gl;
+  try { gl = new THREE.WebGLRenderer({ antialias: false, alpha: true }); } catch { return null; }
+  const LARG = Math.max(560, Math.min(900, el.clientWidth || 560));
+  const K = LARG / 1024;
+  const F = n => Math.round(n * K) + 'px';
+  const lona = document.createElement('canvas'); lona.width = LARG; lona.height = 2400;
+  const ctx = lona.getContext('2d');
+  const tex = new THREE.CanvasTexture(lona);
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  const cena = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(26, 1, .1, 60);
+  const grupo = new THREE.Group(); cena.add(grupo);
+  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .6 }));
+  sombra.position.set(.12, -.12, -.16); grupo.add(sombra);
+  for (let i = 4; i >= 1; i--) {
+    const folha = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: i === 1 ? 0xD4C4A4 : (i === 2 ? 0xB8A888 : 0x8E8068) }));
+    folha.position.set(.018 * i, -.016 * i, -.02 * i);
+    grupo.add(folha);
+  }
+  const papel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  grupo.add(papel);
+  grupo.rotation.set(.08, -.19, .015);
+  gl.setPixelRatio(1);
+  gl.domElement.style.cssText = 'width:100%;height:100%;display:block;image-rendering:pixelated';
+  el.appendChild(gl.domElement);
+
+  let alturaUsada = 800, rolagem = 0, vivo = true;
+  let girY = -.19, girX = .08, alvoY = -.19, alvoX = .08, frontal = false, arrastando = false, ultimoArrasto = 0;
+
+  function medir() {
+    const L = el.clientWidth || 480, A = el.clientHeight || 640;
+    gl.setSize(Math.max(240, Math.floor(L)), Math.max(280, Math.floor(A)), false);
+    const aspJanela = A / L;
+    grupo.children.forEach(o => o.scale.set(1, aspJanela, 1));
+    sombra.scale.set(1.08, aspJanela * 1.06, 1);
+    cam.aspect = L / A;
+    const desvio = frontal ? 0 : 1;
+    cam.position.set(.42 * desvio, .18 * desvio, (aspJanela / 2) / Math.tan(13 * Math.PI / 180) * (frontal ? 1.04 : 1.14));
+    cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+    const aspLona = alturaUsada / LARG;
+    const visivel = Math.min(1, aspJanela / aspLona);
+    tex.repeat.set(1, visivel * (alturaUsada / lona.height));
+    const maxRol = Math.max(0, alturaUsada - aspJanela * LARG);
+    rolagem = Math.max(0, Math.min(maxRol, rolagem));
+    tex.offset.set(0, 1 - (rolagem + aspJanela * LARG) / lona.height);
+    return maxRol;
+  }
+
+  function quebra(texto, larg, fonte) {
+    ctx.font = fonte;
+    const saida = [];
+    String(texto).split('\n').forEach(par => {
+      const palavras = par.split(/\s+/); let linha = '';
+      palavras.forEach(w => {
+        const teste = linha ? linha + ' ' + w : w;
+        if (ctx.measureText(teste).width > larg) { if (linha) saida.push(linha); linha = w; } else linha = teste;
+      });
+      saida.push(linha);
+    });
+    return saida;
+  }
+  // desenha respeitando **negrito** e `código`
+  function linhaRica(texto, x, y, fonteBase, fonteForte, fonteMono) {
+    const partes = String(texto).split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
+    let cx = x;
+    partes.forEach(parte => {
+      let txt = parte, fonte = fonteBase, cor = '#2A2521', fundo = null;
+      if (parte.startsWith('**')) { txt = parte.slice(2, -2); fonte = fonteForte; fundo = 'rgba(199,154,46,.35)'; }
+      else if (parte.startsWith('`')) { txt = parte.slice(1, -1); fonte = fonteMono; cor = '#7A1114'; fundo = 'rgba(30,26,24,.08)'; }
+      ctx.font = fonte;
+      const w = ctx.measureText(txt).width;
+      if (fundo) { ctx.fillStyle = fundo; ctx.fillRect(cx - 3, y - 22, w + 6, 30); }
+      ctx.fillStyle = cor; ctx.fillText(txt, cx, y);
+      cx += w;
+    });
+    return cx;
+  }
+
+  function desenhar(d, resultados) {
+    ctx.clearRect(0, 0, LARG, lona.height);
+    ctx.fillStyle = '#E9DFC9'; ctx.fillRect(0, 0, LARG, lona.height);
+    ctx.fillStyle = 'rgba(60,45,35,.08)';
+    for (let i = 0; i < 4000; i++) ctx.fillRect(Math.random() * LARG | 0, Math.random() * lona.height | 0, 3, 3);
+    ctx.strokeStyle = '#B7A585'; ctx.lineWidth = 6 * K; ctx.strokeRect(10 * K, 10 * K, LARG - 20 * K, lona.height - 20 * K);
+    const M = 46 * K, W = LARG - 92 * K;
+    let y = 78 * K;
+    ctx.fillStyle = '#7A6248'; ctx.font = F(26) + ' monospace';
+    ctx.fillText('REGISTRO DA OCORRÊNCIA', M, y); y += 32 * K;
+    ctx.fillText('OC-' + String(d.idx).padStart(2, '0') + '/' + String(d.total).padStart(2, '0') + '  ·  ' + String(d.nivel).toUpperCase() + '  ·  ' + String(d.elementoNome || '').toUpperCase(), M, y);
+    y += 28 * K;
+    ctx.fillStyle = '#A4161A'; ctx.fillRect(M, y, W, 4 * K); y += 58 * K;
+    ctx.fillStyle = '#1E1A18';
+    quebra(d.titulo, W, 'bold ' + F(52) + ' Georgia, serif').forEach(l => { ctx.font = 'bold ' + F(52) + ' Georgia, serif'; ctx.fillText(l, M, y); y += 58 * K; });
+    y += 18 * K;
+    const fonteBase = F(32) + ' system-ui, sans-serif', fonteForte = 'bold ' + F(32) + ' system-ui, sans-serif', fonteMono = F(29) + ' monospace';
+    String(d.texto || '').split(/\n\s*\n/).forEach(par => {
+      // quebra manual respeitando marcações
+      const palavras = par.split(/\s+/); let linha = '';
+      const solta = () => { if (linha) { linhaRica(linha, M, y, fonteBase, fonteForte, fonteMono); y += 44 * K; linha = ''; } };
+      palavras.forEach(w => {
+        const teste = linha ? linha + ' ' + w : w;
+        ctx.font = fonteBase;
+        if (ctx.measureText(teste.replace(/[*`]/g, '')).width > W) { solta(); linha = w; } else linha = teste;
+      });
+      solta(); y += 20 * K;
+    });
+    y += 10 * K; ctx.fillStyle = '#B7A585'; ctx.fillRect(M, y, W, 3 * K); y += 48 * K;
+    ctx.fillStyle = '#7A6248'; ctx.font = F(26) + ' monospace'; ctx.fillText('AMBIENTE', M, y); y += 40 * K;
+    ctx.font = F(26) + ' monospace'; ctx.fillStyle = '#3A322C';
+    ['api — api.get(caminho, params=, headers=)', 'TOKEN — credencial da célula', String(d.base || '')].forEach(l => { ctx.fillText(l, M, y); y += 36 * K; });
+    y += 20 * K; ctx.fillStyle = '#B7A585'; ctx.fillRect(M, y, W, 3 * K); y += 50 * K;
+    ctx.fillStyle = '#7A6248'; ctx.font = F(26) + ' monospace'; ctx.fillText('EVIDÊNCIAS CONHECIDAS', M, y); y += 24 * K;
+    (d.exemplos || []).forEach((ex, i) => {
+      const r = resultados && resultados[i];
+      const alt = (r && !r.ok ? 124 : 100) * K;
+      ctx.fillStyle = r ? (r.ok ? 'rgba(47,107,69,.16)' : 'rgba(164,22,26,.14)') : 'rgba(30,26,24,.05)';
+      ctx.fillRect(M, y, W, alt);
+      ctx.strokeStyle = r ? (r.ok ? '#2F6B45' : '#A4161A') : '#C3B49A'; ctx.lineWidth = 3 * K;
+      ctx.strokeRect(M, y, W, alt);
+      ctx.fillStyle = r ? (r.ok ? '#2F6B45' : '#A4161A') : '#B7A585';
+      ctx.beginPath(); ctx.arc(M + 26 * K, y + 32 * K, 11 * K, 0, 7); ctx.fill();
+      ctx.fillStyle = '#2A2521'; ctx.font = F(26) + ' monospace';
+      ctx.fillText(String(ex.call).slice(0, 44), M + 50 * K, y + 40 * K);
+      ctx.fillStyle = '#7A6248'; ctx.font = F(24) + ' monospace';
+      ctx.fillText('deve dar ' + String(ex.expected).slice(0, 38), M + 50 * K, y + 74 * K);
+      if (r && !r.ok) { ctx.fillStyle = '#A4161A'; ctx.fillText('deu ' + String(r.got).slice(0, 36), M + 50 * K, y + 106 * K); }
+      y += alt + 16 * K;
+    });
+    // carimbo girado no canto do papel
+    ctx.save(); ctx.translate(LARG - 190 * K, 150 * K); ctx.rotate(-.14);
+    ctx.strokeStyle = 'rgba(164,22,26,.75)'; ctx.lineWidth = 4 * K;
+    ctx.strokeRect(-110 * K, -30 * K, 220 * K, 60 * K);
+    ctx.fillStyle = 'rgba(164,22,26,.8)'; ctx.font = 'bold ' + F(26) + ' monospace';
+    ctx.textAlign = 'center'; ctx.fillText(String(d.carimbo || 'CONFIDENCIAL'), 0, 9 * K);
+    ctx.textAlign = 'left'; ctx.restore();
+    y += 30 * K;
+    alturaUsada = Math.min(lona.height, y);
+    tex.needsUpdate = true;
+    medir();
+  }
+
+  const aoRolar = e => {
+    const aspJanela = (el.clientHeight || 640) / (el.clientWidth || 480);
+    if (alturaUsada <= aspJanela * LARG) return;      // dossiê cabe inteiro: não sequestra a roda
+    e.preventDefault(); rolagem += e.deltaY * 1.6; medir();
+  };
+  el.addEventListener('wheel', aoRolar, { passive: false });
+
+  let px = 0, py = 0;
+  const aoPegar = e => {
+    arrastando = true; px = e.clientX; py = e.clientY;
+    el.setPointerCapture?.(e.pointerId); el.style.cursor = 'grabbing';
+  };
+  const aoMover = e => {
+    if (!arrastando) return;
+    alvoY = Math.max(-.85, Math.min(.85, alvoY + (e.clientX - px) * .006));
+    alvoX = Math.max(-.5, Math.min(.5, alvoX - (e.clientY - py) * .005));
+    px = e.clientX; py = e.clientY; ultimoArrasto = performance.now();
+  };
+  const aoSoltar = e => { arrastando = false; el.releasePointerCapture?.(e.pointerId); el.style.cursor = 'grab'; ultimoArrasto = performance.now(); };
+  const aoCentralizar = () => {
+    frontal = !frontal;
+    alvoY = frontal ? 0 : -.19; alvoX = frontal ? 0 : .08;
+    ultimoArrasto = performance.now(); medir();
+  };
+  el.style.cursor = 'grab';
+  el.addEventListener('pointerdown', aoPegar);
+  el.addEventListener('pointermove', aoMover);
+  el.addEventListener('pointerup', aoSoltar);
+  el.addEventListener('pointercancel', aoSoltar);
+  el.addEventListener('dblclick', aoCentralizar);
+  const relogio = new THREE.Clock();
+  (function loop() {
+    if (!vivo) return;
+    const t = relogio.getElapsedTime();
+    girY += (alvoY - girY) * (arrastando ? .5 : .1);
+    girX += (alvoX - girX) * (arrastando ? .5 : .1);
+    const parado = !arrastando && performance.now() - ultimoArrasto > 2500;
+    grupo.rotation.y = girY + (parado ? Math.sin(t * .35) * .026 : 0);
+    grupo.rotation.x = girX + (parado ? Math.sin(t * .27) * .016 : 0);
+    grupo.position.y = parado ? Math.sin(t * .8) * .006 : 0;
+    gl.render(cena, cam);
+    requestAnimationFrame(loop);
+  })();
+  addEventListener('resize', medir);
+  return {
+    desenhar,
+    destruir() {
+      vivo = false;
+      el.removeEventListener('wheel', aoRolar);
+      el.removeEventListener('pointerdown', aoPegar); el.removeEventListener('pointermove', aoMover);
+      el.removeEventListener('pointerup', aoSoltar); el.removeEventListener('pointercancel', aoSoltar);
+      el.removeEventListener('dblclick', aoCentralizar);
+      removeEventListener('resize', medir);
+      try { gl.dispose(); } catch {} el.innerHTML = '';
+    }
+  };
+}
+
+/* ampulheta 3D como peça própria do HUD */
+function criarAmpulhetaHUD(el) {
+  if (!window.THREE || !el) return null;
+  let gl;
+  try { gl = new THREE.WebGLRenderer({ antialias: false, alpha: true }); } catch { return null; }
+  gl.setPixelRatio(1); gl.setSize(28, 46, false);
+  gl.domElement.style.cssText = 'width:100%;height:100%;image-rendering:pixelated;display:block';
+  el.appendChild(gl.domElement);
+  const cena = new THREE.Scene();
+  const cam = new THREE.OrthographicCamera(-1.35, 1.35, 2.2, -2.2, .1, 50);
+  cam.position.set(2.6, 2.2, 3.4); cam.lookAt(0, .75, 0);
+  const vidro = new THREE.MeshStandardMaterial({ color: 0xE8E0D2, transparent: true, opacity: .25, roughness: .3 });
+  const areia = new THREE.MeshBasicMaterial({ color: 0xE3A21A });
+  const madeira = new THREE.MeshStandardMaterial({ color: 0x6B5136, roughness: .9 });
+  const g = new THREE.Group();
+  const cima = new THREE.Mesh(new THREE.ConeGeometry(.5, .9, 6), vidro); cima.position.y = .95; cima.rotation.x = Math.PI;
+  const baixo = new THREE.Mesh(new THREE.ConeGeometry(.5, .9, 6), vidro); baixo.position.y = .05;
+  const aCima = new THREE.Mesh(new THREE.ConeGeometry(.44, .78, 6), areia); aCima.position.y = .92; aCima.rotation.x = Math.PI;
+  const aBaixo = new THREE.Mesh(new THREE.ConeGeometry(.44, .1, 6), areia); aBaixo.position.y = .06;
+  const fio = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .5, 4), areia); fio.position.y = .55;
+  const tampa = new THREE.Mesh(new THREE.BoxGeometry(1.3, .14, 1.3), madeira); tampa.position.y = 1.44;
+  const pe = new THREE.Mesh(new THREE.BoxGeometry(1.3, .14, 1.3), madeira); pe.position.y = -.04;
+  g.add(cima, baixo, aCima, aBaixo, fio, tampa, pe); cena.add(g);
+  cena.add(new THREE.AmbientLight(0xE8D8B0, 1.8));
+  const luz = new THREE.PointLight(0xF0B060, 14, 9, 2); luz.position.set(2, 2.4, 2.6); cena.add(luz);
+  let frac = 1, vivo = true;
+  const relogio = new THREE.Clock();
+  (function loop() {
+    if (!vivo) return;
+    const t = relogio.getElapsedTime();
+    g.rotation.y = t * .5;
+    const f = Math.max(0, Math.min(1, frac));
+    aCima.scale.set(f, f, f); aCima.position.y = .92 - (1 - f) * .3;
+    aBaixo.scale.y = Math.max(.1, (1 - f) * 7.5); aBaixo.position.y = .06 + (1 - f) * .2;
+    fio.visible = f > .02 && f < .99;
+    areia.color.setHex(f < .2 ? 0xD62828 : 0xE3A21A);
+    gl.render(cena, cam);
+    requestAnimationFrame(loop);
+  })();
+  return { tempo(v) { frac = v; }, destruir() { vivo = false; try { gl.dispose(); } catch {} el.innerHTML = ''; } };
+}
+
+/* ================= Utilidades ================= */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const bucket = k => (DEMO && k === 'cab_player') ? sessionStorage : localStorage;
+const store = {
+  get(k, d = null) { try { const v = bucket(k).getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { bucket(k).setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { bucket(k).removeItem(k); } catch {} }
+};
+let skew = 0;
+const now = () => Date.now() + skew;
+async function syncClock() { try { const t0 = Date.now(); const { data } = await sb.rpc('server_now'); const t1 = Date.now(); if (data) skew = new Date(data).getTime() - (t0 + t1) / 2; } catch {} }
+const fmtTime = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const ERR = {
+  sala_nao_encontrada: 'Não achamos essa sala. Confira o código no telão.',
+  nome_invalido: 'Use um nick com até 24 caracteres.',
+  nome_em_uso: 'Esse nick já está na sala. Escolha outro.',
+  sala_cheia: 'A sala atingiu o limite de participantes.',
+  rodada_encerrada: 'O tempo acabou antes do envio chegar.',
+  rodada_invalida: 'Esse desafio não é mais o atual.',
+  ja_enviou: 'Você já enviou sua resposta para este desafio.',
+  jogador_invalido: 'Sua sessão expirou. Entre na sala de novo.',
+  host_invalido: 'Esta sala não pertence a este navegador.',
+  parametros_invalidos: 'Configuração do desafio inválida.',
+  codigo_grande: 'O código ficou grande demais para enviar.'
+};
+const errMsg = e => { const m = e?.message || String(e); for (const k in ERR) if (m.includes(k)) return ERR[k]; return 'Algo falhou: ' + m; };
+const isTransient = e => !e?.code || /fetch|network|timeout|load failed|50[234]/i.test(String(e?.message || ''));
+async function rpcRetry(name, args, tries = 3) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try { const { data, error } = await sb.rpc(name, args); if (!error) return { data }; last = error; if (!isTransient(error)) break; } catch (e) { last = e; }
+    await new Promise(r => setTimeout(r, 700 * (i + 1)));
+  }
+  return { error: last };
+}
+function throttle(fn, ms) { let t = null, again = false; return () => { if (t) { again = true; return; } fn(); t = setTimeout(() => { t = null; if (again) { again = false; fn(); } }, ms); }; }
+function guarded(fn) { let run = false, again = false; const g = async () => { if (run) { again = true; return; } run = true; try { await fn(); } catch (e) { console.error(e); } finally { run = false; if (again) { again = false; g(); } } }; return g; }
+let toastT;
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 5000); }
+const Net = { set(s) { const el = document.getElementById('net'); if (s === 'ok') { el.hidden = true; return; } el.hidden = false; el.textContent = s === 'offline' ? 'Sem internet. Seu código continua salvo aqui.' : 'Reconectando…'; } };
+window.addEventListener('offline', () => Net.set('offline'));
+let cleanups = [];
+const stopAll = () => { cleanups.forEach(f => { try { f(); } catch {} }); cleanups = []; };
+
+/* ================= Estado da sala ================= */
+async function loadRoom(roomId) {
+  const [r, p, rd, s] = await Promise.all([
+    sb.from('rooms').select('*').eq('id', roomId).maybeSingle(),
+    sb.from('players').select('id,name,avatar,created_at').eq('room_id', roomId).order('created_at'),
+    sb.from('rounds').select('*').eq('room_id', roomId).order('idx'),
+    sb.from('scores').select('*').eq('room_id', roomId)
+  ]);
+  if (r.error || p.error || rd.error || s.error) throw (r.error || p.error || rd.error || s.error);
+  return { room: r.data, players: p.data || [], rounds: rd.data || [], scores: s.data || [] };
+}
+function watchRoom(roomId, onChange) {
+  const fire = throttle(onChange, 350);
+  let subscribed = false, pollT = null, stopped = false;
+  const schedule = () => { clearTimeout(pollT); if (stopped) return; pollT = setTimeout(() => { fire(); schedule(); }, subscribed ? 12000 : 3000); };
+  const ch = sb.channel('sala-' + roomId + '-' + Math.random().toString(36).slice(2))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `id=eq.${roomId}` }, fire)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'rounds', filter: `room_id=eq.${roomId}` }, fire)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'players', filter: `room_id=eq.${roomId}` }, fire)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'scores', filter: `room_id=eq.${roomId}` }, fire)
+    .subscribe(status => { const was = subscribed; subscribed = status === 'SUBSCRIBED'; Net.set(subscribed ? 'ok' : (navigator.onLine ? 'connecting' : 'offline')); if (subscribed && !was) fire(); schedule(); });
+  const wake = () => { if (document.visibilityState === 'visible') { syncClock(); fire(); } };
+  const online = () => { Net.set('connecting'); syncClock(); fire(); };
+  document.addEventListener('visibilitychange', wake); window.addEventListener('online', online);
+  schedule();
+  cleanups.push(() => { stopped = true; clearTimeout(pollT); sb.removeChannel(ch); document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', online); });
+}
+function marcas(st, bank) {
+  if (bank?.desafios?.length) {
+    return bank.desafios.map(d => {
+      const rd = st.rounds.find(r => r.challenge_key === d.key);
+      return { elemento: d.elemento || rd?.element || 'medo', selada: !!(rd && st.scores.some(s => s.round_id === rd.id && s.status === 'passed')) };
+    });
+  }
+  const total = st.rounds[0]?.total_rounds || 6, out = [];
+  for (let i = 0; i < total; i++) {
+    const rd = st.rounds[i];
+    out.push({ elemento: rd?.element || 'medo', selada: !!(rd && st.scores.some(s => s.round_id === rd.id && s.status === 'passed')) });
+  }
+  return out;
+}
+// posição da ocorrência dentro do dossiê atual (não depende do histórico da sala)
+function posicaoNoDossie(rd, bank) {
+  if (!rd) return { n: 0, total: bank?.desafios?.length || rd?.total_rounds || 6 };
+  const i = bank?.desafios?.findIndex(d => d.key === rd.challenge_key);
+  return (i != null && i >= 0)
+    ? { n: i + 1, total: bank.desafios.length }
+    : { n: rd.idx, total: rd.total_rounds };
+}
+function estadoCena(st, bank) {
+  const rd = currentRound(st), live = isLive(rd);
+  const lista = bank?.desafios?.length ? bank.desafios.map(d => st.rounds.find(r => r.challenge_key === d.key))
+    : st.rounds.slice(0, rd?.total_rounds || 6);
+  const marcasCena = [];
+  for (let i = 0; i < (bank?.desafios?.length || rd?.total_rounds || 6); i++) {
+    const r = lista[i];
+    if (!r) { marcasCena.push(false); continue; }
+    const passou = st.scores.some(s => s.round_id === r.id && s.status === 'passed');
+    marcasCena.push(passou ? true : (r.status === 'ended' ? 'falhou' : false));
+  }
+  const fase = st.room.status === 'finished' ? 'fim'
+    : st.room.status === 'ranking' ? 'quadro'
+    : st.room.status === 'results' ? 'parecer'
+    : live ? 'ocorrencia' : (rd ? 'parecer' : 'lobby');
+  return {
+    fase, ativo: rd ? (bank?.desafios?.findIndex(d => d.key === rd.challenge_key) ?? rd.idx - 1) : -1, marcas: marcasCena,
+    doc: rd ? { chave: rd.id, idx: posicaoNoDossie(rd, bank).n, total: posicaoNoDossie(rd, bank).total, nivel: LEVELS[rd.level].label, titulo: rd.title, texto: rd.story, elemento: rd.element || ORDEM_EL[(rd.idx - 1) % 6] } : null
+  };
+}
+const currentRound = st => st.rounds.find(x => x.id === st.room?.current_round_id) || null;
+const isLive = rd => !!rd && rd.status === 'live' && now() < new Date(rd.ends_at).getTime();
+function standings(st) {
+  const map = new Map(st.players.map(p => [p.id, { id: p.id, name: p.name, avatar: p.avatar || '🐞', total: 0, last: 0 }]));
+  const rd = currentRound(st);
+  for (const s of st.scores) { const e = map.get(s.player_id); if (!e) continue; e.total += s.score; if (rd && s.round_id === rd.id) e.last = s.score; }
+  return [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+}
+
+/* ================= Banco de desafios (só no navegador do host) ================= */
+function validBank(b) { return b && Array.isArray(b.desafios) && b.desafios.length && b.desafios.every(d => d.key && d.fn && d.gabarito && (d.gerador || d.modo === 'api') && LEVELS[d.level]); }
+async function loadBank() {
+  let b = null;
+  try { const r = await fetch('desafios.json', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (validBank(j)) { store.set('cab_bank_v2', j); b = j; } } } catch {}
+  if (!b) { const j = store.get('cab_bank_v2'); b = validBank(j) ? j : null; }
+  if (b && b.api && b.api.base) API = { base: b.api.base, token: b.api.token || API.token };
+  return b;
+}
+const specOf = d => d.modo === 'api'
+  ? { modo: 'api', fn: d.fn, gabarito: d.gabarito, casos: d.casos || [], limites: d.limites || {}, intervalo_s: d.intervalo_s || 0, base: API.base, token: API.token }
+  : { fn: d.fn, gabarito: d.gabarito, gerador: d.gerador, casos: d.casos || [], n_aleatorios: d.n_aleatorios || 150, seed: d.seed || 2026 };
+
+/* ================= Python no navegador ================= */
+const WORKER_SRC = `
+let py;
+const ready = (async () => {
+  try { importScripts('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js'); py = await loadPyodide(); py.runPython(${JSON.stringify(ENGINE_PY)}); self.postMessage({ type: 'ready' }); }
+  catch (err) { self.postMessage({ type: 'fail', msg: String(err) }); }
+})();
+self.onmessage = async (e) => {
+  await ready;
+  const { id, op, code, payload } = e.data;
+  if (!py) { self.postMessage({ type: 'result', id, data: { error: 'Python não carregou.', results: [], ok: false, feedback: 'Python não carregou.' } }); return; }
+  try {
+    py.globals.set('ARG_CODE', code); py.globals.set('ARG_JSON', JSON.stringify(payload));
+    const out = py.runPython((op === 'validate' ? 'validar' : 'run_examples') + '(ARG_CODE, ARG_JSON)');
+    self.postMessage({ type: 'result', id, data: JSON.parse(out) });
+  } catch (err) { self.postMessage({ type: 'result', id, data: { error: String(err), results: [], ok: false, feedback: 'Falha interna na validação: ' + String(err).slice(0, 300) } }); }
+};`;
+const LOAD_FAIL = 'Não foi possível carregar o Python neste navegador. Confira a internet (a rede pode bloquear cdn.jsdelivr.net) e tente de novo.';
+const Runner = {
+  w: null, ready: null, pending: null, isReady: false, chain: Promise.resolve(),
+  reset() { try { this.w?.terminate(); } catch {} this.w = null; this.ready = null; this.isReady = false; },
+  boot() {
+    if (this.ready) return this.ready;
+    const w = this.w = new Worker(URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' })));
+    this.ready = new Promise((res, rej) => {
+      const lt = setTimeout(() => rej(new Error('timeout')), 90000);
+      w.addEventListener('message', e => {
+        if (e.data.type === 'ready') { clearTimeout(lt); this.isReady = true; res(); }
+        else if (e.data.type === 'fail') { clearTimeout(lt); rej(new Error(e.data.msg)); }
+        else if (e.data.type === 'result' && this.pending && this.pending.id === e.data.id) { const p = this.pending; this.pending = null; clearTimeout(p.t); p.res(e.data.data); }
+      });
+      w.addEventListener('error', err => { clearTimeout(lt); rej(err); });
+    }).catch(err => { if (this.w === w) this.reset(); throw err; });
+    return this.ready;
+  },
+  run(op, code, payload, timeoutMs = 5000) {
+    const job = async () => {
+      try { await this.boot(); } catch { return { loadFailed: true, error: LOAD_FAIL, results: [], ok: false, feedback: LOAD_FAIL }; }
+      return new Promise(res => {
+        const id = Math.random();
+        const t = setTimeout(() => {
+          this.pending = null; this.reset();
+          res({ timeout: true, error: 'Tempo esgotado: o código entrou em loop infinito ou ficou lento demais.', results: [], ok: false, feedback: 'O código demorou demais para responder (loop infinito?).' });
+          this.boot().catch(() => {});
+        }, timeoutMs);
+        this.pending = { id, res, t };
+        this.w.postMessage({ id, op, code, payload });
+      });
+    };
+    const p = this.chain.then(job, job); this.chain = p.catch(() => {}); return p;
+  }
+};
+
+/* ================= Editor ================= */
+function mountEditor(root, value, { readonly = false, onInput = () => {} } = {}) {
+  root.innerHTML = `<div class="editor"><div class="gutter" aria-hidden="true"></div><textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Editor de código Python" ${readonly ? 'readonly' : ''}></textarea></div>`;
+  const ta = root.querySelector('textarea'), gut = root.querySelector('.gutter');
+  ta.value = value;
+  const sync = () => { gut.textContent = Array.from({ length: ta.value.split('\n').length }, (_, i) => i + 1).join('\n'); gut.scrollTop = ta.scrollTop; };
+  ta.addEventListener('scroll', () => { gut.scrollTop = ta.scrollTop; });
+  ta.addEventListener('input', () => { sync(); onInput(ta.value); });
+  ta.addEventListener('keydown', e => {
+    if (readonly) return;
+    const s = ta.selectionStart, en = ta.selectionEnd, v = ta.value;
+    if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('    ', s, en, 'end'); ta.dispatchEvent(new Event('input')); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      const line = v.slice(v.lastIndexOf('\n', s - 1) + 1, s);
+      let ind = (line.match(/^\s*/) || [''])[0]; if (/:\s*$/.test(line)) ind += '    ';
+      ta.setRangeText('\n' + ind, s, en, 'end'); ta.dispatchEvent(new Event('input'));
+    } else if (e.key === 'Backspace' && s === en && s >= 4 && v.slice(s - 4, s) === '    ' && /^\s*$/.test(v.slice(v.lastIndexOf('\n', s - 1) + 1, s))) {
+      e.preventDefault(); ta.setRangeText('', s - 4, s, 'end'); ta.dispatchEvent(new Event('input'));
+    }
+  });
+  sync();
+  return { get: () => ta.value, set: v => { ta.value = v; sync(); } };
+}
+function examplesHTML(ex, results = null) {
+  return '<ul class="examples">' + ex.map((t, i) => {
+    const r = results?.[i], cls = r ? (r.ok ? 'ok' : 'no') : '';
+    return `<li class="ex ${cls}"><span class="d"></span><div>${esc(t.call)}<br><span class="exp">deve dar ${esc(t.expected)}</span>${r && !r.ok ? `<span class="got">deu ${esc(r.got)}</span>` : ''}</div></li>`;
+  }).join('') + '</ul>';
+}
+
+/* ================= Aluno: entrar ================= */
+function JoinView(prefill = '') {
+  const saved = store.get('cab_player');
+  app.innerHTML = `<main class="join"><div class="join-card paper">
+    <span class="carimbo">Confidencial</span>
+    ${LOGO}
+    <div class="proc" style="margin-top:10px">ORDO REALITAS · CÉLULA GC-26 · FORMULÁRIO DE ADMISSÃO</div>
+    <div class="rule"></div>
+    <h1>Identifique-se, agente</h1>
+    <p class="muted" style="margin:0">Use o código de acesso projetado no telão. Sua identidade fica registrada no dossiê da operação.</p>
+    ${saved ? `<p style="margin:16px 0 0"><a class="btn soft sm" href="#/jogar">Retomar posto na operação ${esc(saved.code)} como ${esc(saved.name)}</a></p>` : ''}
+    <form id="f" autocomplete="off">
+      <label for="code">Código de acesso</label>
+      <input id="code" class="code-in" type="text" maxlength="4" required value="${esc(prefill)}">
+      <label for="name">Codinome</label>
+      <input id="name" type="text" maxlength="24" required>
+      <label>Sigilo pessoal</label>
+      <div class="avatar-grid" id="avatars">${AVATARS.map((a, i) => `<button type="button" data-a="${a}" aria-pressed="${i === 0}" aria-label="Avatar ${a}">${a}</button>`).join('')}</div>
+      <button class="btn" id="go" type="submit">Assumir posto</button>
+      <p class="err" id="err" role="alert"></p>
+    </form>
+    <p class="foot muted"><a href="#/host">Sou o oficial de operações</a></p>
+  </div></main>`;
+  const f = document.getElementById('f'), err = document.getElementById('err');
+  let avatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+  const paint = () => document.querySelectorAll('#avatars button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a === avatar)));
+  document.querySelectorAll('#avatars button').forEach(b => b.onclick = () => { avatar = b.dataset.a; paint(); });
+  paint();
+  document.getElementById(prefill ? 'name' : 'code').focus();
+  f.onsubmit = async e => {
+    e.preventDefault(); err.textContent = '';
+    const code = document.getElementById('code').value.trim().toUpperCase(), name = document.getElementById('name').value.trim();
+    const btn = document.getElementById('go'); btn.disabled = true;
+    const { data, error } = await rpcRetry('join_room', { p_code: code, p_name: name, p_avatar: avatar });
+    btn.disabled = false;
+    if (error) { err.textContent = errMsg(error); return; }
+    store.set('cab_player', { id: data[0].player_id, token: data[0].player_token, room_id: data[0].room_id, name, code, avatar });
+    location.hash = '#/jogar';
+  };
+}
+
+/* ================= Aluno: jogar ================= */
+async function PlayView() {
+  const me = store.get('cab_player');
+  if (!me) { location.hash = '#/'; return; }
+  Runner.boot().catch(() => {});
+  const mesa = criarSala3D('mesa');
+  if (mesa) {
+    cleanups.push(() => mesa.destruir());
+    const vigia = setTimeout(() => { if (mesa.fps() < 24) { mesa.destruir(); toast('Cena 3D desligada para não atrapalhar o seu editor.'); } }, 9000);
+    cleanups.push(() => clearTimeout(vigia));
+  }
+  let st = null, mounted = '', editor = null, sending = false, autoSent = false, feedbackCache = {}, ampulhetaHud = null, dossie3d = null, dadosDossie = null;
+  cleanups.push(() => { if (ampulhetaHud) ampulhetaHud.destruir(); if (dossie3d) dossie3d.destruir(); });
+  app.innerHTML = `<header class="p-top">${LOGO}<div class="row"><b>${esc(me.avatar || '🐞')} ${esc(me.name)}</b><span class="pill lv-medio" id="myPts">0 pts</span></div></header><div id="main"></div>`;
+  const main = document.getElementById('main');
+  const sentKey = rd => `cab_sent_${rd.id}_${me.id}`;
+
+  function phase() {
+    const rd = currentRound(st);
+    if (st.room.status === 'finished') return ['finished', 'x'];
+    if (!rd) return ['lobby', 'x'];
+    const mine = st.scores.find(s => s.round_id === rd.id && s.player_id === me.id);
+    if (st.room.status === 'results' || st.room.status === 'ranking') return ['results', st.room.status + rd.id + (mine?.status || '')];
+    if (mine) return ['sent', rd.id + mine.status];
+    if (store.get(sentKey(rd))) return ['sent', rd.id + 'pending'];
+    if (isLive(rd)) return ['live', rd.id];
+    return ['timeup', rd.id];
+  }
+  const refresh = guarded(async () => {
+    try { st = await loadRoom(me.room_id); } catch { Net.set(navigator.onLine ? 'connecting' : 'offline'); return; }
+    if (!st.room || !st.players.some(p => p.id === me.id)) { store.del('cab_player'); main.innerHTML = `<div class="hero"><div><div class="big-emoji">👋</div><h2>Você não está mais nesta sala.</h2><p><a class="btn" href="#/">Entrar de novo</a></p></div></div>`; return; }
+    const tot = standings(st), mine = tot.find(x => x.id === me.id);
+    document.getElementById('myPts').textContent = `${mine?.total ?? 0} pts`;
+    if (mesa) mesa.estado(estadoCena(st, null));
+    const [ph, sub] = phase(), key = ph + ':' + sub;
+    if (key !== mounted) { mounted = key; await render(ph); }
+  });
+
+  async function render(ph) {
+    const rd = currentRound(st), tot = standings(st), pos = tot.findIndex(x => x.id === me.id) + 1, mine = tot.find(x => x.id === me.id);
+    if (ph === 'lobby') {
+      main.innerHTML = `<div class="hero"><div><h2>Posto assumido, ${esc(me.name)}</h2><p class="muted">Aguarde a liberação da primeira ocorrência. Olhe para o telão.</p><p class="muted" id="py" style="font-size:.95rem">Preparando o Python no seu navegador…</p></div></div>`;
+      Runner.boot().then(() => { const el = document.getElementById('py'); if (el) el.textContent = 'Python pronto.'; }).catch(() => { const el = document.getElementById('py'); if (el) el.textContent = LOAD_FAIL; });
+      return;
+    }
+    if (ph === 'finished') {
+      main.innerHTML = `<div class="hero"><div><div class="big-emoji">${pos === 1 ? '🏆' : pos <= 3 ? '🥇' : '🎉'}</div><h2>${pos}º no quadro final</h2><p>Encerrou a operação como <b>${esc(patente(mine?.total ?? 0))}</b>, com <b>${mine?.total ?? 0} pontos</b>.</p></div></div>`;
+      return;
+    }
+    if (ph === 'results') {
+      const s = st.scores.find(x => x.round_id === rd.id && x.player_id === me.id);
+      if (st.room.status === 'ranking') {
+        main.innerHTML = `<div class="hero"><div><div class="big-emoji">${esc(me.avatar || '🐞')}</div><h2>${pos}º no quadro</h2><p><b>${esc(patente(mine?.total ?? 0))}</b> com <b>${mine?.total ?? 0} pontos</b>${s && s.score ? `, <b>+${s.score}</b> nesta ocorrência` : ''}. O quadro está subindo no telão.</p></div></div>`;
+        return;
+      }
+      main.innerHTML = `<div class="hero"><div><div class="big-emoji">${!s ? '⌛' : s.status === 'passed' ? '✅' : s.status === 'failed' ? '🧐' : '⏳'}</div>
+        <h2>${!s ? 'Sem envio nesta ocorrência' : s.status === 'passed' ? `+${s.score} pontos` : s.status === 'failed' ? 'A falha resistiu' : 'Ainda em análise…'}</h2>
+        <p>Você é <b>${esc(patente(mine?.total ?? 0))}</b>, em <b>${pos}º</b> com <b>${mine?.total ?? 0} pts</b>. Olhe o quadro no telão.</p></div></div>`;
+      return;
+    }
+    if (ph === 'timeup') {
+      main.innerHTML = `<div class="hero"><div><div class="big-emoji">🌑</div><h2>A marca não foi selada</h2><p class="muted">O tempo acabou sem o seu envio. Prepare-se para a próxima ocorrência.</p></div></div>`;
+      return;
+    }
+    if (ph === 'sent') {
+      const s = st.scores.find(x => x.round_id === rd.id && x.player_id === me.id);
+      const status = s?.status || 'pending';
+      if (status === 'pending') {
+        main.innerHTML = `<div class="hero"><div><div class="spinner"></div><h2>Arquivo em análise</h2><p class="muted">A Ordem está conferindo sua correção contra os registros. Olhe para o telão.</p></div></div>`;
+        return;
+      }
+      if (!feedbackCache[rd.id]) { const { data } = await rpcRetry('my_result', { p_player: me.id, p_token: me.token, p_round: rd.id }); feedbackCache[rd.id] = data?.[0] || {}; }
+      const fb = feedbackCache[rd.id];
+      main.innerHTML = status === 'passed'
+        ? `<div class="hero"><div><div class="big-emoji">✦</div><h2>Marca selada: +${s.score} pts</h2><p class="muted">Sua correção resistiu a todos os registros. ${esc(fb.feedback || '')}</p></div></div>`
+        : `<div class="hero"><div><div class="big-emoji">🩸</div><h2>A falha resistiu</h2><p class="muted">A Ordem encontrou um registro em que seu código não funciona:</p><div class="feedback paper">${esc(fb.feedback || 'Sem detalhes.')}</div></div></div>`;
+      return;
+    }
+    // live
+    autoSent = false;
+    const codeKey = `cab_code_${rd.id}_${me.id}`;
+    main.innerHTML = `<div class="p-wrap">
+      <div class="row spread">
+        <div class="row">${lvPill(rd.level)}${elPill(rd.element)}<span class="lbl">Ocorrência ${rd.idx} de ${rd.total_rounds}</span></div>
+        <div class="row" style="gap:14px"><div class="hud-ampulheta" id="ampulheta"></div>
+          <span class="timer" style="font-size:2.2rem" data-ends="${rd.ends_at}" data-live="1"></span></div>
+      </div>
+      <h1 class="p-title">${esc(rd.title)}</h1>
+      <div class="p-grid">
+        <section>
+          <div class="dossie3d" id="dossie"></div>
+          <p class="lbl" style="margin-top:8px;opacity:.55">Arraste para girar · dois cliques para centralizar</p>
+          <div id="console"></div>
+        </section>
+        <section>
+          <div class="console3d"><span class="etiqueta">Terminal da Ordem · Python</span><div id="ed"></div></div>
+          <div class="actions">
+            <div class="row"><button class="btn ghost" id="test">Testar evidências</button><button class="btn ghost sm" id="reset">Restaurar registro</button></div>
+            <button class="btn" id="send">Selar correção</button>
+          </div>
+          <p class="muted" id="status" style="margin:10px 0 0">Teste quantas vezes quiser. O selo é único: depois de enviado, o arquivo vai para análise da Ordem.</p>
+        </section>
+      </div></div>`;
+    editor = mountEditor(document.getElementById('ed'), store.get(codeKey) ?? rd.broken_code, { onInput: v => store.set(codeKey, v) });
+    if (ampulhetaHud) ampulhetaHud.destruir();
+    ampulhetaHud = criarAmpulhetaHUD(document.getElementById('ampulheta'));
+    if (dossie3d) dossie3d.destruir();
+    dossie3d = criarDossie3D(document.getElementById('dossie'));
+    dadosDossie = { idx: rd.idx, total: rd.total_rounds, nivel: LEVELS[rd.level].label, elementoNome: (ELEMENTOS[rd.element] || {}).nome,
+      titulo: rd.title, texto: rd.story, base: API.base, exemplos: rd.examples,
+      carimbo: rd.level === 'dificil' ? 'PRIORIDADE MÁXIMA' : 'CONFIDENCIAL' };
+    if (dossie3d) dossie3d.desenhar(dadosDossie, null);
+    const status = document.getElementById('status');
+    document.getElementById('reset').onclick = () => { if (confirm('Descartar suas alterações e voltar ao registro original?')) { editor.set(rd.broken_code); store.set(codeKey, rd.broken_code); } };
+    document.getElementById('test').onclick = async ev => {
+      const b = ev.currentTarget; b.disabled = true;
+      status.textContent = Runner.isReady ? 'Rodando os exemplos…' : 'Carregando o Python (só na primeira vez)…';
+      const res = await Runner.run('examples', editor.get(), { tests: rd.examples, base: API.base, token: API.token }, 30000);
+      b.disabled = false;
+      if (dossie3d && dadosDossie) dossie3d.desenhar(dadosDossie, res.results);
+      const txt = [res.error, res.stdout].filter(Boolean).join('\n');
+      document.getElementById('console').innerHTML = txt ? `<div class="console">${esc(txt)}</div>` : '';
+      const ok = res.results.filter(r => r.ok).length;
+      status.textContent = res.error && !res.results.length ? 'Corrija o erro acima e teste de novo.' : `${ok} de ${rd.examples.length} evidências conferem.${ok === rd.examples.length ? ' A Ordem testa casos que você não vê: pense nas bordas antes de selar.' : ''}`;
+    };
+    document.getElementById('send').onclick = () => { if (confirm('Selar esta correção? O envio é único e não dá para mudar depois.')) send(rd); };
+  }
+
+  async function send(rd, auto = false) {
+    if (sending) return; sending = true;
+    const code = editor.get();
+    const { error } = await rpcRetry('submit_answer', { p_player: me.id, p_token: me.token, p_round: rd.id, p_code: code });
+    sending = false;
+    if (error) {
+      const m = String(error.message || '');
+      if (m.includes('ja_enviou')) { store.set(sentKey(rd), true); refresh(); return; }
+      if (m.includes('jogador_invalido')) store.del('cab_player');
+      toast(isTransient(error) ? 'Não consegui enviar (conexão instável). Tente de novo.' : errMsg(error));
+      refresh(); return;
+    }
+    store.set(sentKey(rd), true);
+    if (auto) toast('O tempo acabou e enviamos o que você tinha feito.');
+    refresh();
+  }
+
+  const tick = setInterval(() => {
+    document.querySelectorAll('[data-ends]').forEach(el => {
+      const left = new Date(el.dataset.ends).getTime() - now();
+      el.textContent = fmtTime(left); el.classList.toggle('low', left < 30000);
+      const rd = st && currentRound(st);
+      if (rd) {
+        const f = Math.max(0, left) / (rd.time_limit_s * 1000);
+        if (mesa) mesa.estado({ tempoFrac: f });
+        if (ampulhetaHud) ampulhetaHud.tempo(f);
+      }
+      if (rd && left < 1500 && !autoSent && editor && mounted.startsWith('live')) {
+        autoSent = true;
+        if (editor.get().trim() !== rd.broken_code.trim()) send(rd, true);
+      }
+      if (left <= 0) refresh();
+    });
+  }, 250);
+  cleanups.push(() => clearInterval(tick));
+  await syncClock(); await refresh(); watchRoom(me.room_id, refresh);
+}
+
+/* ================= Host ================= */
+async function HostView() {
+  stopAll();                      // encerra timers, atalhos e assinaturas de uma tela de host anterior
+  const bank = await loadBank();
+  if (!bank) {
+    app.innerHTML = `<main class="join"><div class="join-card paper">${LOGO}<h1>Carregar dossiê</h1>
+      <p class="muted">As ocorrências e seus gabaritos ficam só neste navegador. Selecione o arquivo <b>desafios.json</b>.</p>
+      <input type="file" id="file" accept=".json,application/json" style="margin-top:14px">
+      <p class="err" id="err" role="alert"></p></div></main>`;
+    document.getElementById('file').onchange = async e => {
+      try { const b = JSON.parse(await e.target.files[0].text()); if (!validBank(b)) throw 0; store.set('cab_bank_v2', b); HostView(); }
+      catch { document.getElementById('err').textContent = 'Arquivo inválido. Use o desafios.json da atividade.'; }
+    };
+    return;
+  }
+  let host = store.get('cab_host');
+  if (host) { const { data } = await sb.from('rooms').select('id').eq('id', host.room_id).maybeSingle(); if (!data) { store.del('cab_host'); host = null; } }
+  if (!host) {
+    app.innerHTML = `<main class="join"><div class="join-card paper">${LOGO}<h1>Nova operação</h1>
+      <p class="muted">${bank.desafios.length} ocorrências no dossiê: ${bank.desafios.map(d => LEVELS[d.level].label).join(', ')}.</p>
+      <button class="btn" id="create" style="width:100%;margin-top:18px;padding:16px">Abrir operação</button>
+      <p class="err" id="err" role="alert"></p>
+      <details style="margin-top:16px"><summary>Recuperar uma operação que eu já abri</summary>
+        <label for="rc">Código de acesso</label><input type="text" id="rc" maxlength="4" class="code-in" style="font-size:1.4rem !important">
+        <label for="rk">Chave do oficial</label><input type="text" id="rk">
+        <button class="btn ghost" id="recover" style="margin-top:10px">Recuperar</button></details>
+      <p class="foot"><a href="#/">Entrar como aluno</a></p></div></main>`;
+    document.getElementById('create').onclick = async () => {
+      const { data, error } = await rpcRetry('create_room', {});
+      if (error) { document.getElementById('err').textContent = errMsg(error); return; }
+      store.set('cab_host', { room_id: data[0].room_id, code: data[0].code, token: data[0].host_token }); HostView();
+    };
+    document.getElementById('recover').onclick = async () => {
+      const code = document.getElementById('rc').value.trim().toUpperCase(), key = document.getElementById('rk').value.trim();
+      const { data, error } = await rpcRetry('host_recover', { p_code: code, p_token: key });
+      if (error || !data) { document.getElementById('err').textContent = 'Código ou chave incorretos.'; return; }
+      store.set('cab_host', { room_id: data, code, token: key }); HostView();
+    };
+    return;
+  }
+
+  Runner.boot().catch(() => toast(LOAD_FAIL));
+  const site = location.origin + location.pathname;
+  let st = null, subs = [], subsRound = null, busy = false;
+  app.innerHTML = `<div class="h-page">
+    <header class="h-top">${LOGO}
+      <div class="row">
+        <span class="lbl">Operação</span><span class="room-code">${esc(host.code)}</span>
+        <a class="btn soft sm" href="#/telao/${esc(host.code)}" target="_blank" rel="noopener">Abrir telão</a>
+        <button class="btn ghost sm" id="copy">Copiar link dos agentes</button>
+        <button class="btn ghost sm" id="key">Chave do oficial</button>
+        ${DEMO ? '<button class="btn ghost sm" id="bots">Adicionar 8 agentes-teste</button>' : ''}
+        <button class="btn danger sm" id="close">Encerrar operação</button>
+      </div>
+    </header>
+    <div class="h-grid">
+      <aside class="card"><h3>Ocorrências</h3><ol class="trail" id="trail"></ol><div id="selo" style="margin-top:18px"></div></aside>
+      <section class="stage">
+        <div class="card" id="stage"></div>
+        <div class="card" id="subs"></div>
+        <div class="card"><h3 style="margin-bottom:10px">Agentes em campo <span class="muted" id="pc"></span></h3><div class="chips" id="players"></div></div>
+      </section>
+    </div></div>`;
+
+  document.getElementById('copy').onclick = async () => { const url = `${site}${location.search}#/entrar/${host.code}`; try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { prompt('Copie o link:', url); } };
+  document.getElementById('key').onclick = () => prompt('Guarde esta chave. Com o código da sala e ela, você retoma o controle em outro navegador:', host.token);
+  document.getElementById('close').onclick = () => {
+    if (!confirm('Encerrar esta operação e começar do zero?')) return;
+    store.del('cab_host'); store.del('cab_demo_bots');
+    if (DEMO) { try { localStorage.removeItem('cab_demo_db_v2'); sessionStorage.removeItem('cab_player'); } catch {} }
+    location.hash = '#/host'; HostView();
+  };
+
+  const nextChallenge = () => bank.desafios.find(d => !st.rounds.some(r => r.challenge_key === d.key)) || null;
+  async function act(fn) { if (busy) return; busy = true; try { await fn(); } finally { busy = false; refresh(); } }
+  const startCh = d => act(async () => {
+    if (st && st.rounds.some(r => r.challenge_key === d.key)) { toast(`"${d.title}" já foi liberada nesta operação.`); return; }
+    const { error } = await rpcRetry('host_start_round', { p_room: host.room_id, p_token: host.token, p_key: d.key, p_total: bank.desafios.length, p_title: d.title, p_level: d.level, p_story: d.story, p_fn: d.fn, p_code: d.broken_code, p_examples: d.examples, p_time: Math.round(d.time_min * 60), p_element: d.elemento || 'medo' });
+    if (error) toast(errMsg(error));
+  });
+  const endRound = () => act(async () => { const { error } = await rpcRetry('host_end_round', { p_room: host.room_id, p_token: host.token }); if (error) toast(errMsg(error)); });
+  const setStatus = s => act(async () => { const { error } = await rpcRetry('host_set_room_status', { p_room: host.room_id, p_token: host.token, p_status: s }); if (error) toast(errMsg(error)); });
+
+  function stage() {
+    const room = st.room, rd = currentRound(st), next = nextChallenge(), n = st.rounds.length + 1;
+    if (room.status === 'finished') return { k: 'finished', title: 'Operação encerrada', desc: 'A condecoração está no telão.', label: 'Nova operação', run: () => { store.del('cab_host'); store.del('cab_demo_bots'); if (DEMO) { try { localStorage.removeItem('cab_demo_db_v2'); } catch {} } HostView(); } };
+    if (room.status === 'lobby') return { k: 'lobby', title: 'Operação aberta', desc: `Projete o telão. Os agentes entram em ${site.replace(/^https?:\/\//, '')} com o código ${host.code}.`, label: 'Liberar ocorrência 1', run: () => startCh(next) };
+    if (room.status === 'results') return { k: 'results', title: 'Parecer no telão', desc: 'Agora mostre como ficou o quadro de agentes.', label: 'Mostrar quadro', run: () => setStatus('ranking') };
+    if (room.status === 'ranking') return next
+      ? { k: 'ranking', title: 'Quadro no telão', desc: `Próxima: ${next.title} — ${ELEMENTOS[next.elemento]?.nome || ''} (${LEVELS[next.level].label}).`, label: `Liberar ocorrência ${n}`, run: () => startCh(next) }
+      : { k: 'ranking', title: 'Quadro no telão', desc: 'Essa foi a última ocorrência do dossiê.', label: 'Mostrar condecoração', run: () => setStatus('finished') };
+    if (isLive(rd)) return { k: 'live', title: rd.title, desc: 'Ocorrência em andamento.', label: 'Encerrar tempo agora', danger: true, run: () => { if (confirm('Encerrar o tempo agora?')) endRound(); } };
+    return { k: 'timeup', title: 'Tempo esgotado', desc: 'Assim que a análise terminar, mostre o parecer no telão.', label: 'Mostrar parecer', run: () => setStatus('results') };
+  }
+
+  function render() {
+    const rd = currentRound(st), sg = stage(), next = nextChallenge();
+    document.getElementById('trail').innerHTML = bank.desafios.map((d, i) => {
+      const played = st.rounds.find(r => r.challenge_key === d.key);
+      const cls = played && rd && played.id === rd.id && !['finished'].includes(st.room.status) ? 'current' : played ? 'done' : next && next.key === d.key ? 'next' : '';
+      return `<li class="${cls}"><span class="n">${played ? (cls === 'current' ? '▶' : '✓') : i + 1}</span>
+        <div><div class="t">${esc(d.title)}</div><div class="row" style="gap:10px;margin-top:5px">${lvPill(d.level)}${elPill(d.elemento)}<span class="lbl">${d.time_min} min</span></div></div>
+        ${!played && cls !== 'next' && st.room.status !== 'finished' ? `<button class="btn ghost sm" data-jump="${d.key}" title="Liberar este fora de ordem">Liberar</button>` : ''}</li>`;
+    }).join('');
+    document.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { const d = bank.desafios.find(x => x.key === b.dataset.jump); if (confirm(`Liberar "${d.title}" fora da ordem?`)) startCh(d); });
+    document.getElementById('selo').innerHTML = `<span class="lbl">Selo das Seis Marcas</span>${seloHTML(marcas(st, bank))}`;
+    const estranhas = st.rounds.filter(r => !bank.desafios.some(d => d.key === r.challenge_key)).length;
+    if (estranhas) document.getElementById('selo').insertAdjacentHTML('beforeend',
+      `<p class="muted" style="font-size:.8rem;margin-top:10px">Esta operação tem ${estranhas} ocorrência(s) de um dossiê antigo. Encerre e abra outra para limpar o histórico.</p>`);
+
+    const roundScores = rd ? st.scores.filter(s => s.round_id === rd.id) : [];
+    const passed = roundScores.filter(s => s.status === 'passed').length, failed = roundScores.filter(s => s.status === 'failed').length, pending = roundScores.filter(s => s.status === 'pending').length;
+    document.getElementById('stage').innerHTML = `
+      <div class="stage-main">
+        <div style="min-width:0">
+          ${rd && st.room.status !== 'lobby' ? `<div class="row" style="margin-bottom:8px">${lvPill(rd.level)}${elPill(rd.element)}<span class="lbl">Ocorrência ${posicaoNoDossie(rd, bank).n} de ${posicaoNoDossie(rd, bank).total}</span></div>` : ''}
+          <h2>${esc(sg.title)}</h2><p class="muted" style="margin:6px 0 0">${esc(sg.desc)}</p>
+        </div>
+        <div class="row">
+          ${sg.k === 'live' ? `<span class="timer" style="font-size:2.4rem" data-ends="${rd.ends_at}" data-live="1"></span>` : ''}
+          <button class="btn ${sg.danger ? 'danger' : 'xl'}" id="primary">${esc(sg.label)}</button>
+        </div>
+      </div>
+      ${sg.k !== 'live' && sg.k !== 'finished' ? `<p class="muted" style="margin:0;font-size:.85rem">Atalho: <span class="kbd">→</span> ou <span class="kbd">Espaço</span> (funciona com passador de slides)</p>` : ''}
+      ${rd && st.room.status !== 'lobby' ? `<div class="stats">
+        <div class="stat"><b>${roundScores.length}/${st.players.length}</b><span class="lbl">selaram</span></div>
+        <div class="stat"><b style="color:var(--gold)">${passed}</b><span class="lbl">corretos</span></div>
+        <div class="stat"><b style="color:var(--crimson-hot)">${failed}</b><span class="lbl">falharam</span></div>
+        <div class="stat"><b>${pending}</b><span class="lbl">em análise</span></div>
+      </div>` : ''}`;
+    document.getElementById('primary').onclick = sg.run;
+
+    const box = document.getElementById('subs');
+    const open = [...box.querySelectorAll('details[open]')].map(d => d.dataset.id);
+    box.innerHTML = !rd ? '<h3>Arquivos recebidos</h3><p class="muted">Os envios da ocorrência atual aparecem aqui, com o código e o parecer da Ordem.</p>'
+      : `<h3>Arquivos da ocorrência ${posicaoNoDossie(rd, bank).n}</h3>${subs.length ? `<div style="overflow:auto"><table class="subs"><thead><tr><th>Agente</th><th>Parecer</th><th>Pontos</th><th>Tempo</th><th>Código</th></tr></thead><tbody>
+        ${subs.map(s => `<tr><td><b>${esc(s.player_name)}</b></td><td class="st ${s.status}">${s.status === 'passed' ? 'Selou' : s.status === 'failed' ? 'Falhou' : 'Em análise'}</td><td class="mono">${s.score}</td><td class="mono">${fmtTime(s.elapsed_ms)}</td>
+        <td><details data-id="${s.id}"><summary>ver</summary>${s.feedback ? `<p class="muted" style="margin:6px 0 0;font-size:.85rem">${esc(s.feedback)}</p>` : ''}<pre>${esc(s.code)}</pre></details></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="muted">Nenhum arquivo recebido ainda.</p>'}`;
+    open.forEach(id => { const d = box.querySelector(`details[data-id="${id}"]`); if (d) d.open = true; });
+
+    document.getElementById('pc').textContent = `(${st.players.length})`;
+    document.getElementById('players').innerHTML = st.players.map(p => `<span class="chip">${esc(p.avatar || '🐞')} ${esc(p.name)}<button data-rm="${p.id}" aria-label="Remover ${esc(p.name)}">×</button></span>`).join('') || '<span class="muted">Nenhum agente em campo.</span>';
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (confirm('Remover este participante e os pontos dele?')) { await rpcRetry('host_remove_player', { p_room: host.room_id, p_token: host.token, p_player: b.dataset.rm }); refresh(); } });
+  }
+
+  let validating = false;
+  async function processPending() {
+    if (validating) return; validating = true;
+    try {
+      for (let loop = 0; loop < 20; loop++) {
+        const { data, error } = await rpcRetry('host_pending', { p_room: host.room_id, p_token: host.token });
+        if (error || !data?.length) break;
+        let stop = false;
+        for (const sub of data) {
+          const d = bank.desafios.find(x => x.key === sub.challenge_key);
+          const res = d ? await Runner.run('validate', sub.code, specOf(d), d.modo === 'api' ? 45000 : 8000) : { ok: false, feedback: 'Ocorrência não encontrada no dossiê do host.' };
+          if (res.loadFailed) { toast('O validador não carregou o Python. As respostas ficam na fila.'); stop = true; break; }
+          await rpcRetry('host_set_result', { p_room: host.room_id, p_token: host.token, p_submission: sub.id, p_passed: !!res.ok, p_feedback: String(res.feedback || '').slice(0, 600) });
+        }
+        if (stop) break;
+      }
+    } finally { validating = false; }
+  }
+
+  const refresh = guarded(async () => {
+    try { st = await loadRoom(host.room_id); } catch { Net.set(navigator.onLine ? 'connecting' : 'offline'); return; }
+    const rd = currentRound(st);
+    if (rd) { const { data } = await rpcRetry('host_round_submissions', { p_room: host.room_id, p_token: host.token, p_round: rd.id }); subs = data || []; subsRound = rd.id; } else subs = [];
+    render();
+    if (st.scores.some(s => s.status === 'pending')) processPending().then(() => { if (st.scores.some(s => s.status === 'pending')) setTimeout(refresh, 800); });
+  });
+
+  const onKey = e => {
+    if (e.target.closest('input,textarea,select,summary')) return;
+    if (!['ArrowRight', 'PageDown', ' '].includes(e.key) || !st) return;
+    const sg = stage(); if (sg.k === 'live') return;
+    e.preventDefault(); sg.run();
+  };
+  document.addEventListener('keydown', onKey);
+  cleanups.push(() => document.removeEventListener('keydown', onKey));
+
+  if (DEMO) {
+    document.getElementById('bots').onclick = async () => {
+      const names = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gabi', 'Heitor', 'Iara', 'João', 'Kauã', 'Lara', 'Mel', 'Nico'];
+      const bots = store.get('cab_demo_bots', []);
+      for (const n of names.filter(n => !bots.some(b => b.name === n)).slice(0, 8)) {
+        const { data } = await sb.rpc('join_room', { p_code: host.code, p_name: n, p_avatar: AVATARS[Math.floor(Math.random() * AVATARS.length)] });
+        if (data) bots.push({ id: data[0].player_id, token: data[0].player_token, name: n, skill: 0.25 + Math.random() * 0.7 });
+      }
+      store.set('cab_demo_bots', bots); toast('Robôs na sala. Eles enviam respostas de verdade, certas ou erradas.'); refresh();
+    };
+    const plan = {};
+    const botT = setInterval(async () => {
+      const rd = st && currentRound(st); if (!isLive(rd)) return;
+      const d = bank.desafios.find(x => x.key === rd.challenge_key); if (!d) return;
+      const bots = store.get('cab_demo_bots', []).filter(b => st.players.some(p => p.id === b.id));
+      const elapsed = now() - new Date(rd.started_at).getTime();
+      for (const b of bots) {
+        const k = rd.id + b.id; if (plan[k] === 'done') continue;
+        if (!plan[k]) plan[k] = 8000 + Math.random() * Math.min(50000, rd.time_limit_s * 700);
+        if (elapsed < plan[k]) continue;
+        plan[k] = 'done';
+        if (st.scores.some(s => s.round_id === rd.id && s.player_id === b.id)) continue;
+        const code = Math.random() < b.skill ? d.gabarito : d.broken_code;
+        await sb.rpc('submit_answer', { p_player: b.id, p_token: b.token, p_round: rd.id, p_code: code });
+      }
+    }, 1000);
+    cleanups.push(() => clearInterval(botT));
+  }
+
+  const tick = setInterval(() => {
+    document.querySelectorAll('[data-ends]').forEach(el => {
+      const left = new Date(el.dataset.ends).getTime() - now();
+      el.textContent = fmtTime(left); el.classList.toggle('low', left < 30000);
+      if (left <= 0 && el.dataset.live === '1') { el.dataset.live = '0'; endRound(); }
+    });
+  }, 250);
+  const validT = setInterval(() => { if (st?.scores.some(s => s.status === 'pending')) refresh(); }, 4000);
+  cleanups.push(() => { clearInterval(tick); clearInterval(validT); });
+  await syncClock(); await refresh(); watchRoom(host.room_id, refresh);
+}
+
+/* ================= Telão ================= */
+async function TVView(code) {
+  const { data: room } = await sb.from('rooms').select('id').eq('code', String(code).toUpperCase()).maybeSingle();
+  if (!room) { app.innerHTML = `<div class="hero"><div><h2>Sala não encontrada.</h2></div></div>`; return; }
+  const bank = store.get('cab_bank_v2');
+  const sala = criarSala3D('sala');
+  if (sala) cleanups.push(() => sala.destruir());
+  let enviosVistos = 0;
+  const site = (location.origin + location.pathname).replace(/^https?:\/\//, '').replace(/\/index\.html$/, '').replace(/\/$/, '') + (DEMO ? '/index.html?demo' : '');
+  let lastKey = '';
+  const R = 54, C = 2 * Math.PI * R;
+  const refresh = guarded(async () => {
+    let st; try { st = await loadRoom(room.id); } catch { Net.set(navigator.onLine ? 'connecting' : 'offline'); return; }
+    const rd = currentRound(st), live = isLive(rd), status = st.room.status;
+    const rs = rd ? st.scores.filter(s => s.round_id === rd.id) : [];
+    if (sala) {
+      sala.estado(estadoCena(st, bank));
+      const tot = standings(st);
+      if (st.room.status === 'ranking') sala.quadro(tot);
+      if (st.room.status === 'finished') sala.podio(tot);
+      if (rs.length > enviosVistos) { for (let i = 0; i < rs.length - enviosVistos; i++) sala.fagulha(rd ? rd.idx - 1 : 0); }
+      enviosVistos = rs.length;
+    }
+    const key = JSON.stringify([status, rd?.id, live, st.players.length, st.players.map(p => p.name).join('|'), rs.map(s => s.player_id + s.status).join('|')]);
+    if (key === lastKey) return; lastKey = key;
+
+    if (status === 'lobby' || !rd) {
+      app.innerHTML = `<main class="tv"><div class="tv-head">${LOGO}<span class="lbl">Projeto Orquídea · Python</span></div>
+        <div class="watermark" id="wm">${SERAFIM}</div>
+        <div class="tv-lobby"><div><div class="tv-join">Acesse <span class="url">${esc(site)}</span></div><div class="tv-code">${esc(code)}</div>
+          <div style="margin-top:2vw"><span class="lbl">Selo das Seis Marcas</span>${seloHTML(marcas(st, bank))}</div></div>
+        <div><div class="tv-count">${st.players.length} ${st.players.length === 1 ? 'agente em campo' : 'agentes em campo'}</div><div class="bubbles">${st.players.map(p => `<span><b class="av">${esc(p.avatar || '🐞')}</b>${esc(p.name)}</span>`).join('')}</div></div></div></main>`;
+      montarArte(document.getElementById('wm'));
+      return;
+    }
+    if (status === 'finished') {
+      const tot = standings(st);
+      const seladas = marcas(st, bank).filter(x => x.selada).length;
+      app.innerHTML = `<main class="tv"><div class="tv-head">${LOGO}<div class="tv-meta">${seloHTML(marcas(st, bank))}</div></div>
+        <div class="fim">
+          <h1 class="tv-q" style="max-width:none">${seladas >= 6 ? 'O selo está completo' : `${seladas} de 6 marcas seladas`}</h1>
+          <p class="fim-txt">A Ordem agradece cada agente em campo. As falhas foram corrigidas, os arquivos voltaram a fazer sentido.</p>
+          <p class="fim-aviso">Mas a orquídea abriu.<br>O apocalipse está próximo.</p>
+        </div>
+        <div style="flex:1"></div></main>`;
+      return;
+    }
+    const head = `<div class="tv-head"><div class="tv-meta">${lvPill(rd.level)}${elPill(rd.element)}<span>Ocorrência ${posicaoNoDossie(rd, bank).n} de ${posicaoNoDossie(rd, bank).total}</span></div>
+      <div class="tv-meta">${seloHTML(marcas(st, bank))}<span class="mono" style="color:var(--gold)">${esc(code)}</span></div></div>`;
+    if (status === 'ranking') {
+      const tot = standings(st).slice(0, 10);
+      app.innerHTML = `<main class="tv">${head}
+        <h1 class="tv-q entra" style="max-width:none;font-size:clamp(1.5rem,2.6vw,2.4rem)">Quadro de agentes</h1>
+        <p class="lbl entra" style="margin-top:.4vw">Pontos acumulados na operação</p>
+        <div style="flex:1"></div>
+        <p class="lbl entra" style="text-align:right">${tot.length} agentes em campo</p></main>`;
+      return;
+    }
+    if (status === 'results') {
+      const ok = rs.filter(s => s.status === 'passed').length, no = rs.filter(s => s.status !== 'passed').length, none = Math.max(0, st.players.length - rs.length);
+      const all = Math.max(1, st.players.length), d = bank?.desafios?.find(x => x.key === rd.challenge_key);
+      const quem = rs.filter(s => s.status === 'passed').map(s => st.players.find(p => p.id === s.player_id)).filter(Boolean);
+      app.innerHTML = `<main class="tv">${head}<h1 class="tv-q" style="max-width:none">${esc(rd.title)}</h1>
+        <div class="tv-results">
+          <div>
+            <div class="tv-big">${Math.round(100 * ok / all)}%</div><div class="lbl" style="font-size:clamp(1rem,1.6vw,1.4rem)">selaram a marca</div>
+            <div class="split"><i class="ok" style="width:${100 * ok / all}%"></i><i class="no" style="width:${100 * no / all}%"></i></div>
+            <div class="legend"><span style="color:var(--gold)">${ok} selaram</span><span style="color:var(--crimson-hot)">${no} falharam</span><span class="muted">${none} sem envio</span></div>
+            ${d ? `<div class="lbl" style="margin-top:2vw;font-size:clamp(.95rem,1.4vw,1.3rem)">Registro corrigido pela Ordem</div><pre class="sol">${esc(d.gabarito.trim())}</pre>` : ''}
+          </div>
+          <div><div class="lbl" style="font-size:clamp(1rem,1.5vw,1.4rem);margin-bottom:1vw">Agentes que selaram</div>
+            <div class="bubbles">${quem.map(p => `<span class="sent"><b class="av">${esc(p.avatar || '🐞')}</b>${esc(p.name)}</span>`).join('') || '<span class="muted">Nenhum agente desta vez.</span>'}</div></div>
+        </div></main>`;
+      return;
+    }
+    const sent = rs.map(s => st.players.find(p => p.id === s.player_id)).filter(Boolean).map(p => ({ name: p.name, avatar: p.avatar || '🐞' }));
+    if (live) {
+      app.innerHTML = `<main class="tv">${head}
+        <div class="tv-live"><div class="tv-painel"><h1 class="tv-q">${esc(rd.title)}</h1><div class="tv-story">${fmtTexto(rd.story)}</div></div>
+          <div class="ring" data-ring data-ends="${rd.ends_at}" data-total="${rd.time_limit_s * 1000}"><svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="${R}"/><circle class="fg" cx="60" cy="60" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg><span class="num"></span></div></div>
+        <div><div class="row spread" style="font-weight:800;font-size:clamp(1.2rem,2.2vw,2rem);margin-bottom:.8vw"><span class="lbl" style="font-size:inherit">Arquivos selados</span><span class="mono">${rs.length} de ${st.players.length}</span></div>
+          <div class="progress"><i style="width:${100 * rs.length / Math.max(1, st.players.length)}%"></i></div>
+          <div class="bubbles" style="margin-top:1.2vw">${sent.map(x => `<span class="sent"><b class="av">${esc(x.avatar)}</b>${esc(x.name)}</span>`).join('')}</div></div></main>`;
+      return;
+    }
+    const pend = rs.filter(s => s.status === 'pending').length;
+    app.innerHTML = `<main class="tv">${head}<div class="hero" style="min-height:auto;flex:1"><div><div class="big-emoji">🌑</div><h1 class="tv-q" style="max-width:none">Tempo esgotado</h1>
+      <p style="font-size:clamp(1.1rem,2vw,1.8rem);max-width:none">${rs.length} ${rs.length === 1 ? 'arquivo recebido' : 'arquivos recebidos'}${pend ? `. A Ordem analisa ${pend}…` : '. Análise concluída.'}</p></div></div></main>`;
+  });
+  function animarRanking(antes, depois) {
+    const ol = document.getElementById('rank'); if (!ol) return;
+    const lis = [...ol.children];
+    const reduz = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const passo1 = () => {
+      ol.querySelectorAll('.rbar i').forEach(el => el.style.width = el.dataset.w + '%');
+      ol.querySelectorAll('.gain').forEach(el => el.classList.add('on'));
+      lis.forEach(li => {
+        const el = li.querySelector('.tot'), de = +el.textContent, ate = +el.dataset.to, t0 = performance.now();
+        const anda = t => { const k = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(de + (ate - de) * k); if (k < 1) requestAnimationFrame(anda); };
+        requestAnimationFrame(anda);
+      });
+    };
+    const passo2 = () => {
+      const alturas = lis.map(li => li.offsetTop);
+      lis.forEach((li, i) => {
+        const destino = depois.findIndex(t => t.id === antes[i].id);
+        if (destino < 0 || destino === i) return;
+        li.classList.add('moving');
+        li.style.transform = `translateY(${alturas[destino] - alturas[i]}px)`;
+        li.querySelector('.rk').textContent = destino + 1;
+      });
+    };
+    if (reduz) { passo1(); passo2(); return; }
+    const t1 = setTimeout(passo1, 500), t2 = setTimeout(passo2, 2100);
+    cleanups.push(() => { clearTimeout(t1); clearTimeout(t2); });
+  }
+  const tick = setInterval(() => {
+    document.querySelectorAll('[data-ring]').forEach(el => {
+      const left = new Date(el.dataset.ends).getTime() - now(), total = +el.dataset.total;
+      if (sala) sala.estado({ tempoFrac: Math.max(0, left) / total });
+      el.querySelector('.num').textContent = fmtTime(left);
+      el.querySelector('.fg').setAttribute('stroke-dashoffset', String(C * (1 - Math.max(0, left) / total)));
+      el.classList.toggle('low', left < 30000);
+      if (left <= 0) { lastKey = ''; refresh(); }
+    });
+  }, 250);
+  cleanups.push(() => clearInterval(tick));
+  await syncClock(); await refresh(); watchRoom(room.id, refresh);
+}
+
+/* ================= Rotas ================= */
+function abertura(depois) {
+  if (sessionStorage.getItem('cab_boot')) { depois(); return; }
+  sessionStorage.setItem('cab_boot', '1');
+  const linhas = ['> conectando ao terminal da ordo realitas', '> autenticando célula gc-26', '> carregando dossiê: projeto orquídea',
+    '> seis marcas, seis ocorrências', '> <b>anomalia detectada: serafim vermelho</b>'];
+  const el = document.createElement('div');
+  el.className = 'boot';
+  el.innerHTML = `<div><div class="art" id="bootArt">${SERAFIM}</div><div class="lines" id="bootLines"></div><div class="bar"><i id="bootBar"></i></div></div>`;
+  document.body.appendChild(el);
+  montarArte(document.getElementById('bootArt'));
+  const linhasEl = document.getElementById('bootLines'), bar = document.getElementById('bootBar');
+  const total = 3800, t0 = performance.now();
+  let i = 0;
+  const tLinha = setInterval(() => { if (i >= linhas.length) return; linhasEl.insertAdjacentHTML('beforeend', `<div>${linhas[i++]}</div>`); }, 620);
+  const tBar = setInterval(() => { bar.style.width = Math.min(100, (performance.now() - t0) / total * 100) + '%'; }, 80);
+  const fim = setTimeout(() => {
+    clearInterval(tLinha); clearInterval(tBar);
+    el.classList.add('out'); setTimeout(() => el.remove(), 500); depois();
+  }, total);
+  cleanups.push(() => { clearInterval(tLinha); clearInterval(tBar); clearTimeout(fim); el.remove(); });
+}
+
+function route() {
+  stopAll();
+  const parts = (location.hash.slice(1) || '/').split('/').filter(Boolean);
+  if (parts[0] === 'host') HostView();
+  else if (parts[0] === 'telao' && parts[1]) TVView(parts[1]);
+  else if (parts[0] === 'jogar') PlayView();
+  else if (parts[0] === 'entrar') abertura(() => JoinView((parts[1] || '').toUpperCase()));
+  else abertura(() => JoinView());
+}
+document.body.insertAdjacentHTML('beforeend', '<i class="crop tl"></i><i class="crop tr"></i><i class="crop bl"></i><i class="crop br"></i>');
+if (DEMO) document.getElementById('demoBar').hidden = false;
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

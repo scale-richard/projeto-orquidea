@@ -1,0 +1,18 @@
+@import "./tokens.css";
+
+* { box-sizing: border-box; }
+
+html, body, #raiz { height: 100%; margin: 0; }
+
+body {
+  background: var(--void);
+  color: var(--bone);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* O look pixel vem daqui: tudo que é canvas ou sprite sobe sem suavização. */
+canvas, img { image-rendering: pixelated; }
+
+a { color: var(--gold); }

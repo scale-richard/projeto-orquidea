@@ -1,0 +1,33 @@
+/* Paleta e tipografia do Projeto Orquídea — herdadas da v1 sem alteração,
+   pra que o port das cenas 3D não precise reajustar cor nenhuma. */
+:root {
+  --void: #0d0b0e;
+  --void-2: #151114;
+  --paper: #ece3d2;
+  --paper-2: #dfd3bc;
+  --paper-line: #c3b49a;
+  --ink: #1e1a18;
+  --ink-2: #5b5148;
+  --bone: #e8e0d2;
+  --bone-2: #9c948a;
+  --crimson: #a4161a;
+  --crimson-hot: #d62828;
+  --gold: #c79a2e;
+
+  --sangue: #a4161a;
+  --morte: #8d93a0;
+  --conhecimento: #c79a2e;
+  --energia: #8a3fd1;
+  --medo: #2e5aac;
+  --orquidea: #d62828;
+
+  --code-bg: #12100f;
+  --code-ink: #e8e0d2;
+  --code-dim: #6e665c;
+
+  --title: "Cinzel", Georgia, serif;
+  --label: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --type: "Special Elite", "Courier New", monospace;
+  --font: "Barlow", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
