@@ -17,7 +17,7 @@ Pré-requisitos (dois servidores locais):
 import asyncio, json, pathlib, sys
 from playwright.async_api import async_playwright
 
-RAIZ = pathlib.Path(__file__).resolve().parent.parent / 'app'
+RAIZ = pathlib.Path(__file__).resolve().parent.parent / 'src' / 'dados'
 APP = 'http://localhost:8766/index.html?demo'
 
 ALTERNATIVAS = {

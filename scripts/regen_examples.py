@@ -13,8 +13,8 @@ existir, o script preserva as chamadas que já estão em `examples`.
 """
 import json, pathlib, urllib.parse, urllib.request, urllib.error
 
-RAIZ = pathlib.Path(__file__).resolve().parent.parent / 'app'
-ARQ = RAIZ / 'desafios.json'
+RAIZ = pathlib.Path(__file__).resolve().parent.parent
+ARQ = RAIZ / 'src' / 'dados' / 'desafios.json'
 
 
 class Resposta:
