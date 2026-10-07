@@ -29,33 +29,43 @@ Um "Mentimeter de código" com estética de RPG de terror. O host (Richard) libe
 
 ```
 projeto-orquidea/
+├── README.md                  ← como rodar (Windows)
 ├── ROADMAP.md                 ← este documento
-├── README.md                  ← como rodar
-├── dev.sh / dev.cmd           ← sobe API (:8899) + app (:8765)
-├── app/
-│   ├── app.template.html      ← FONTE: todo o front (HTML+CSS+JS+3D). EDITAR AQUI.
-│   ├── engine.py              ← FONTE: motor Python (cliente HTTP + validador)
-│   ├── build.py               ← injeta engine.py no template → index.html
-│   ├── index.html             ← GERADO. Não editar à mão.
-│   ├── desafios.json          ← banco das 6 ocorrências de API (gabaritos!)
-│   ├── desafios-python.json   ← backup da trilha antiga (caça a bugs em Python)
-│   ├── telao3d.html           ← protótipo 3D isolado, útil para iterar a cena
-│   └── .vercelignore          ← impede o desafios.json (gabaritos) de subir
+├── package.json · vite.config.ts · tsconfig.json · vercel.json
+├── index.html                 ← entrada do Vite
+├── src/
+│   ├── main.tsx · rotas.tsx   ← React Router: /, /host, /telao/:codigo, /diag
+│   ├── supabase.ts            ← cliente + entrarComoAgente (anônimo) / entrarComoHost (magic link)
+│   ├── estado/sala.ts         ← store Zustand; ranking é derivado, nunca guardado
+│   ├── dados/
+│   │   ├── banco.ts           ← schema Zod + trilha() / reservas()
+│   │   └── desafios.json      ← banco das ocorrências (GABARITOS — não vai para o build)
+│   ├── runner/
+│   │   ├── engine.py          ← FONTE: cliente HTTP + validador que roda no Pyodide
+│   │   ├── worker.ts          ← worker de módulo; importa engine.py com ?raw
+│   │   ├── index.ts           ← fila, timeout, restart do worker
+│   │   └── tipos.ts
+│   ├── fases/                 ← Jogador · Host · Telao (esqueleto) · Diagnostico
+│   ├── cenas/                 ← cenas three.js, uma por arquivo (onda 2)
+│   ├── componentes/
+│   └── estilos/               ← tokens.css (paleta herdada da v1) + global.css
 ├── api/
-│   ├── ordem.js               ← API "Arquivo da Ordem" (handler Vercel)
+│   ├── ordem.js               ← API "Arquivo da Ordem"; ESM, serve local e serverless
 │   ├── server.js              ← sobe a API local em :8899
-│   ├── index.html             ← landing com a documentação dos endpoints
-│   └── vercel.json            ← rewrite /api/* → /api/ordem
+│   └── index.html             ← landing com a documentação dos endpoints
 ├── scripts/
 │   ├── regen_examples.py      ← regera os `examples` rodando gabaritos na API
 │   └── test_api_bank.py       ← suíte: quebrado reprova / gabarito passa / burla barrada
 ├── supabase/
-│   └── schema.sql             ← schema completo (tabelas, RLS, RPCs)
+│   └── schema-v1.sql          ← schema da v1; referência até o schema com auth.uid() entrar
+├── legado/                    ← v1 em arquivo único (contingência do dia 28)
+│   ├── index.html · app.template.html · desafios-python.json
 └── docs/                      ← GIFs de referência das telas
 ```
 
-**Fluxo de build:** editar `app.template.html` ou `engine.py` → `python3 app/build.py` → `app/index.html`.
-O build é determinístico: o `index.html` atual é reproduzido byte a byte a partir dos fontes.
+**Não existe mais passo de build manual.** Na v1 o `index.html` era gerado por
+`build.py` a partir de um template; agora o Vite resolve, e o `engine.py` entra
+no worker por `import engine.py?raw`.
 
 ---
 

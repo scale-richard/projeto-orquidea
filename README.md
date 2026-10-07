@@ -1,49 +1,69 @@
 # Projeto Orquídea
 
-Plataforma de desafio de código ao vivo para o Geração Caldeira — IA e Dados 2026.
-Host libera ocorrências pelo telão, a turma conserta código Python que consome API, e o validador confere comportamento (não texto) contra um gabarito escondido.
+Plataforma de desafio de API ao vivo para o Geração Caldeira — IA e Dados 2026.
+O host libera ocorrências pelo telão, a turma conserta código Python que consome
+uma API, e o validador confere **comportamento** (não texto) contra um gabarito
+que fica escondido no navegador do host.
 
-Leia o **[ROADMAP.md](ROADMAP.md)** — arquitetura, decisões, pendências e como mexer nos desafios.
+Aula alvo: **28/10/2026**. Leia o **[ROADMAP.md](ROADMAP.md)** para arquitetura,
+decisões e o que falta.
 
-## Rodar
+## Rodar (Windows)
 
-```bash
-./dev.sh        # Linux/macOS
-dev.cmd         # Windows
+Precisa de **Node 20+** ([nodejs.org](https://nodejs.org)) e **Git**. Confira com
+`node -v` no PowerShell; se der erro, o Node não está no PATH.
+
+```powershell
+git clone https://github.com/scale-richard/projeto-orquidea.git
+cd projeto-orquidea
+npm install
 ```
 
-- App: http://127.0.0.1:8765/index.html?demo#/host
-- API: http://localhost:8899/api
+Dois terminais:
 
-O `?demo` roda sem Supabase: backend falso no navegador, cada aba é um agente. No host, "Adicionar 8 agentes-teste" povoa a sala com envios reais.
+```powershell
+npm run api     # API falsa da Ordem em :8899
+npm run dev     # app em :8765
+```
 
-## Telas
-
-| Rota | Quem usa |
+| URL | Quem usa |
 |---|---|
-| `#/host` | professor — libera ocorrências, lê os códigos enviados |
-| `#/telao/CODIGO` | projetor — sala 3D, dossiê, ampulheta, quadro, ritual final |
-| `#/` | aluno — dossiê 3D, editor Python, testar e selar |
+| http://localhost:8765/diag | diagnóstico — roda o gabarito das 8 ocorrências e confere os exemplos |
+| http://localhost:8765/ | aluno — dossiê, editor Python, testar e selar |
+| http://localhost:8765/host | professor — libera ocorrências, lê os códigos enviados |
+| http://localhost:8765/telao/CODIGO | projetor — sala 3D, ampulheta, quadro, ritual final |
 
-Atalho do host: `→` ou `Espaço` avança a fase (funciona com passador de slides).
+As três últimas ainda são esqueleto: as cenas 3D entram na onda 2. O `/diag` é o
+que prova a pilha inteira funcionando — Vite → worker de módulo → Pyodide →
+`engine.py` → `/api` → `api/ordem.js`.
 
-## Build
+Em dev o `/api` é proxy para a 8899. Em produção é a função serverless do mesmo
+projeto Vercel, na mesma URL: o código que o aluno escreve não muda.
 
-`app/index.html` é **gerado**. Editar `app/app.template.html` ou `app/engine.py` e rodar:
+## Suíte dos desafios
 
-```bash
-python3 app/build.py
+Valida que, para cada ocorrência, o código quebrado reprova, o gabarito passa,
+uma solução escrita de outro jeito também passa, e a burla por `limite` alto é
+barrada.
+
+```powershell
+pip install playwright
+playwright install chromium
+
+npm run api                                  # terminal 1
+python -m http.server 8766 -d legado         # terminal 2
+python scripts/test_api_bank.py              # terminal 3
+python scripts/regen_examples.py             # regera os exemplos após mexer na API
 ```
 
-## Testes
+## O dossiê
 
-```bash
-node api/server.js &
-(cd app && python3 -m http.server 8766) &
-python3 scripts/test_api_bank.py      # quebrado reprova / gabarito passa / burla barrada
-python3 scripts/regen_examples.py     # regera os exemplos após mexer na API
-```
+`src/dados/desafios.json` contém os **gabaritos**. Ele está neste repositório
+(privado) mas **nunca entra no build**: mora em `src/` e só o `public/` é copiado
+para `dist/`. Em produção o host carrega o arquivo pelo seletor na tela e ele
+fica só no navegador dele.
 
-## Atenção
+## Contingência
 
-`app/desafios.json` contém os **gabaritos**. O `.vercelignore` impede que ele vá para produção — em produção o host carrega o arquivo pela tela "Carregar dossiê" e ele fica só no navegador dele.
+A versão v1, em arquivo único, está em `legado/index.html` e na tag
+`v1-arquivo-unico`. Abre direto no navegador, sem build. É o plano B do dia 28.
