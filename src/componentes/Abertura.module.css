@@ -1,0 +1,96 @@
+.tela {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--void);
+  /* a mesma luz baixa das cenas: brasa em cima, sombra fechando nas bordas */
+  background-image:
+    radial-gradient(90% 60% at 50% 8%, rgba(164, 22, 26, .20), transparent 62%),
+    radial-gradient(70% 50% at 50% 108%, rgba(164, 22, 26, .10), transparent 60%);
+}
+
+.tela::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 2px, transparent 2px 4px),
+    radial-gradient(130% 100% at 50% 45%, transparent 42%, rgba(5, 4, 7, .78) 100%);
+  mix-blend-mode: multiply;
+}
+
+.saindo { animation: sumir .5s ease forwards; }
+@keyframes sumir { to { opacity: 0; visibility: hidden; } }
+
+.coluna {
+  position: relative;
+  z-index: 1;
+  width: min(480px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+}
+
+.selo {
+  width: min(216px, 46vw);
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.marca {
+  font-family: var(--title);
+  font-size: clamp(1rem, 2.6vw, 1.25rem);
+  font-weight: 700;
+  letter-spacing: .22em;
+  color: var(--bone-2);
+  text-align: center;
+}
+
+/* O terminal fala em máquina de escrever, como os dossiês. */
+.linhas {
+  width: 100%;
+  min-height: 9.6em;
+  font-family: var(--type);
+  font-size: clamp(.82rem, 2.3vw, .95rem);
+  line-height: 1.6;
+  color: var(--bone-2);
+  display: grid;
+  align-content: start;
+  gap: .15em;
+}
+
+.linha {
+  overflow-wrap: anywhere;
+  animation: aparecer .3s ease both;
+}
+
+.anomalia { color: var(--crimson-hot); }
+
+.cursor {
+  display: inline-block;
+  width: .55em;
+  height: 1em;
+  margin-left: .15em;
+  translate: 0 .14em;
+  background: var(--gold);
+  animation: piscar 1s steps(1) infinite;
+}
+
+@keyframes aparecer { from { opacity: 0; } }
+@keyframes piscar { 50% { opacity: 0; } }
+
+.pular {
+  font-family: var(--label);
+  font-size: .72rem;
+  letter-spacing: .18em;
+  color: #5d555c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linha, .cursor, .saindo { animation: none; }
+}
