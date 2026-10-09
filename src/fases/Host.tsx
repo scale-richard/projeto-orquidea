@@ -43,22 +43,27 @@ export default function Host() {
     [defina],
   )
 
-  // Em dev o dossiê é servido; em produção não, porque leva os gabaritos dentro.
-  // Se já houver um dossiê guardado desta máquina, ele vale e não refazemos o fetch.
-  //
-  // A falha aqui nunca é silenciosa: engolir o erro deixa a tela pedindo o
-  // arquivo sem dizer por quê, e aí o problema vira adivinhação.
+  /**
+   * Tenta abrir o dossiê servido ao lado do app. Em desenvolvimento ele está
+   * lá; em produção não, porque leva os gabaritos dentro — e aí a tentativa
+   * falha e cai no seletor de arquivo, que é o caminho previsto.
+   *
+   * Não dá para condicionar isto a `import.meta.env.DEV`: esse valor segue o
+   * NODE_ENV do processo que subiu o Vite, então uma máquina com
+   * NODE_ENV=production no ambiente roda o servidor de desenvolvimento
+   * se declarando produção e o carregamento nunca acontece, sem erro nenhum.
+   */
   useEffect(() => {
-    if (!import.meta.env.DEV || trilha.length) return
+    if (trilha.length) return
     let vivo = true
     ;(async () => {
       try {
         const r = await fetch('/src/dados/desafios.json', { cache: 'no-store' })
-        if (!r.ok) throw new Error(`o servidor respondeu ${r.status}`)
+        if (!r.ok) return // em produção é esperado: o host escolhe o arquivo
         const bruto = JSON.parse(await r.text())
         if (vivo) carregar(bruto)
       } catch (e) {
-        if (vivo) setErro(`não consegui abrir o dossiê automaticamente (${e}). Carregue o arquivo abaixo.`)
+        if (vivo) setErro(`o dossiê está servido mas não abriu (${e}). Carregue o arquivo abaixo.`)
       }
     })()
     return () => {
