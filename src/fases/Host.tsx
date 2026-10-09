@@ -45,12 +45,25 @@ export default function Host() {
 
   // Em dev o dossiê é servido; em produção não, porque leva os gabaritos dentro.
   // Se já houver um dossiê guardado desta máquina, ele vale e não refazemos o fetch.
+  //
+  // A falha aqui nunca é silenciosa: engolir o erro deixa a tela pedindo o
+  // arquivo sem dizer por quê, e aí o problema vira adivinhação.
   useEffect(() => {
     if (!import.meta.env.DEV || trilha.length) return
-    fetch('/src/dados/desafios.json')
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(carregar)
-      .catch(() => {})
+    let vivo = true
+    ;(async () => {
+      try {
+        const r = await fetch('/src/dados/desafios.json', { cache: 'no-store' })
+        if (!r.ok) throw new Error(`o servidor respondeu ${r.status}`)
+        const bruto = JSON.parse(await r.text())
+        if (vivo) carregar(bruto)
+      } catch (e) {
+        if (vivo) setErro(`não consegui abrir o dossiê automaticamente (${e}). Carregue o arquivo abaixo.`)
+      }
+    })()
+    return () => {
+      vivo = false
+    }
   }, [carregar, trilha.length])
 
   // O passador de slides manda seta e espaço: é com ele que a aula é conduzida.
