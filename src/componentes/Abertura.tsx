@@ -144,8 +144,12 @@ export default function Abertura({ aoTerminar }: { aoTerminar: () => void }) {
   )
 }
 
-/** A abertura é uma vez por aba: no meio da aula ninguém quer vê-la de novo. */
+/**
+ * A abertura é uma vez por aba: no meio da aula ninguém quer vê-la de novo.
+ * Em dev ela repete a cada reload, senão não dá para trabalhar nela.
+ */
 export function aberturaJaVista() {
+  if (import.meta.env.DEV) return false
   try {
     if (sessionStorage.getItem(CHAVE)) return true
     sessionStorage.setItem(CHAVE, '1')

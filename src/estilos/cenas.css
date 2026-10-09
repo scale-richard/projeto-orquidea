@@ -1,0 +1,14 @@
+/* Camada 3D — portada da v1 sem alteração.
+   O `image-rendering: pixelated` sobre o canvas renderizado em fração da
+   resolução é o que produz o visual pixel/3D; mexer aqui muda a estética toda. */
+/* ---------- Camada 3D ---------- */
+.cena3d{position:fixed;inset:0;z-index:0;pointer-events:none;background:#07060A}
+.cena3d canvas{width:100% !important;height:100% !important;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.cena3d::after{content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.20) 0 2px, transparent 2px 4px),
+             radial-gradient(130% 100% at 50% 45%, transparent 45%, rgba(5,4,7,.72) 100%);
+  mix-blend-mode:multiply}
+.tv, .p-wrap, .p-top, .hero, .h-page, .join{position:relative;z-index:1}
+.hud-ampulheta{width:clamp(46px,4.6vw,68px);aspect-ratio:.62;display:block;filter:drop-shadow(0 0 12px rgba(227,162,26,.35))}
+.cena-mesa::after{background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 2px, transparent 2px 4px),
+  radial-gradient(120% 100% at 50% 40%, rgba(5,4,7,.30) 30%, rgba(5,4,7,.90) 100%)}
