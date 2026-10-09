@@ -229,17 +229,22 @@ function criarDossie3D(el) {
   };
 }
 
-function criarAmpulhetaHUD(el) {
+function criarAmpulhetaHUD(el, larg = 28, alt = 46) {
   if (!el) return null;
   let gl;
   try { gl = new THREE.WebGLRenderer({ antialias: false, alpha: true }); } catch { return null; }
-  gl.setPixelRatio(1); gl.setSize(28, 46, false);
+  // a resolução interna é pequena de propósito: é ela, ampliada, que faz o pixel.
+  // no telão ela sobe, senão o bloco fica grosso demais para a distância do projetor.
+  gl.setPixelRatio(1); gl.setSize(larg, alt, false);
   gl.domElement.style.cssText = 'width:100%;height:100%;image-rendering:pixelated;display:block';
   el.appendChild(gl.domElement);
   const cena = new THREE.Scene();
   const cam = new THREE.OrthographicCamera(-1.35, 1.35, 2.2, -2.2, .1, 50);
   cam.position.set(2.6, 2.2, 3.4); cam.lookAt(0, .75, 0);
-  const vidro = new THREE.MeshStandardMaterial({ color: 0xE8E0D2, transparent: true, opacity: .25, roughness: .3 });
+  // no HUD de 46px o vidro quase translúcido bastava; grande, ele sumia contra
+  // o preto e a peça lia como areia flutuando. Sobe a opacidade e ganha aresta.
+  const vidro = new THREE.MeshStandardMaterial({ color: 0xE8E0D2, transparent: true, opacity: .4, roughness: .25 });
+  const aresta = new THREE.LineBasicMaterial({ color: 0xE8E0D2, transparent: true, opacity: .5 });
   const areia = new THREE.MeshBasicMaterial({ color: 0xE3A21A });
   const madeira = new THREE.MeshStandardMaterial({ color: 0x6B5136, roughness: .9 });
   const g = new THREE.Group();
@@ -250,6 +255,21 @@ function criarAmpulhetaHUD(el) {
   const fio = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .5, 4), areia); fio.position.y = .55;
   const tampa = new THREE.Mesh(new THREE.BoxGeometry(1.3, .14, 1.3), madeira); tampa.position.y = 1.44;
   const pe = new THREE.Mesh(new THREE.BoxGeometry(1.3, .14, 1.3), madeira); pe.position.y = -.04;
+  // montantes ligando as tábuas: é o que faz a peça ler como ampulheta
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const poste = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.5, .1), madeira);
+    poste.position.set(Math.cos(a) * .55, .7, Math.sin(a) * .55);
+    g.add(poste);
+  }
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(cima.geometry), aresta).translateY(.95).rotateX(Math.PI));
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(baixo.geometry), aresta).translateY(.05));
+  const graos = [];
+  for (let i = 0; i < 6; i++) {
+    const grao = new THREE.Mesh(new THREE.BoxGeometry(.055, .055, .055), areia);
+    grao.userData.fase = i / 6;
+    g.add(grao); graos.push(grao);
+  }
   g.add(cima, baixo, aCima, aBaixo, fio, tampa, pe); cena.add(g);
   cena.add(new THREE.AmbientLight(0xE8D8B0, 1.8));
   const luz = new THREE.PointLight(0xF0B060, 14, 9, 2); luz.position.set(2, 2.4, 2.6); cena.add(luz);
@@ -262,7 +282,16 @@ function criarAmpulhetaHUD(el) {
     const f = Math.max(0, Math.min(1, frac));
     aCima.scale.set(f, f, f); aCima.position.y = .92 - (1 - f) * .3;
     aBaixo.scale.y = Math.max(.1, (1 - f) * 7.5); aBaixo.position.y = .06 + (1 - f) * .2;
-    fio.visible = f > .02 && f < .99;
+    const correndo = f > .02 && f < .99;
+    fio.visible = correndo;
+    // cada grão desce do gargalo até o monte de baixo e recomeça, defasado dos outros
+    graos.forEach((grao) => {
+      grao.visible = correndo;
+      if (!correndo) return;
+      const q = (t * 1.6 + grao.userData.fase) % 1;
+      grao.position.set(0, .78 - q * .68, 0);
+      grao.scale.setScalar(1 - q * .35);
+    });
     areia.color.setHex(f < .2 ? 0xD62828 : 0xE3A21A);
     gl.render(cena, cam);
     requestAnimationFrame(loop);
@@ -270,4 +299,5 @@ function criarAmpulhetaHUD(el) {
   return { tempo(v) { frac = v; }, destruir() { vivo = false; try { gl.dispose(); } catch {} el.innerHTML = ''; } };
 }
 export const abrirDossie3D = (el: HTMLElement | null): Dossie3D | null => criarDossie3D(el)
-export const abrirAmpulheta = (el: HTMLElement | null): Ampulheta | null => criarAmpulhetaHUD(el)
+export const abrirAmpulheta = (el: HTMLElement | null, larg = 28, alt = 46): Ampulheta | null =>
+  criarAmpulhetaHUD(el, larg, alt)

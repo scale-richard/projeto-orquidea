@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { abrirAmpulheta, type Ampulheta } from '../cenas/mesa'
 import type { Marca, Ocorrencia } from '../estado/partida'
 
 /* Peças de interface portadas da v1: mesmo SVG, mesmas classes, mesmas cores. */
@@ -78,6 +80,39 @@ export function Selo({ vitrine, marcas }: { vitrine: Ocorrencia[]; marcas: Marca
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/**
+ * Ampulheta do telão: a mesma peça 3D que fica sobre a mesa, agora grande e no
+ * lugar do anel. A areia desce de verdade — o cone de cima encolhe, o monte de
+ * baixo cresce e os grãos caem pelo gargalo — e vira vermelha nos últimos 20%.
+ */
+export function AmpulhetaTV({ restante, total }: { restante: number; total: number }) {
+  const caixa = useRef<HTMLDivElement>(null)
+  const peca = useRef<Ampulheta | null>(null)
+
+  useEffect(() => {
+    peca.current = abrirAmpulheta(caixa.current, 72, 118)
+    return () => {
+      peca.current?.destruir()
+      peca.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    peca.current?.tempo(total ? Math.max(0, Math.min(1, restante / total)) : 0)
+  }, [restante, total])
+
+  const m = Math.floor(restante / 60)
+  const s = restante % 60
+  return (
+    <div className="ampulheta-tv">
+      <div className="vidro" ref={caixa} aria-hidden="true" />
+      <span className={`conta ${restante <= 30 ? 'low' : ''}`}>
+        {String(m).padStart(2, '0')}:{String(s).padStart(2, '0')}
+      </span>
     </div>
   )
 }

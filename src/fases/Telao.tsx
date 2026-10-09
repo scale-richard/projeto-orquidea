@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSala3D } from '../cenas/useSala3D'
 import { usePartida, ouvirOutrasAbas, ranking } from '../estado/partida'
-import { Logo, Selo, PilulaNivel, PilulaElemento, Anel, Texto } from '../componentes/ui'
+import { Logo, Selo, PilulaNivel, PilulaElemento, AmpulhetaTV, Texto } from '../componentes/ui'
 
 export default function Telao() {
   const { cena, pronta } = useSala3D('sala')
@@ -112,7 +112,7 @@ export default function Telao() {
             <h1 className="tv-q">{oc.title}</h1>
             <div className="tv-story"><Texto texto={oc.story} /></div>
           </div>
-          <Anel restante={restante} total={oc.time_min * 60} />
+          <AmpulhetaTV restante={restante} total={oc.time_min * 60} />
         </div>
         <div>
           <div className="row spread" style={{ fontWeight: 800, fontSize: 'clamp(1.2rem,2.2vw,2rem)', marginBottom: '.8vw' }}>
