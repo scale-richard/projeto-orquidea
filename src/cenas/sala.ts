@@ -19,6 +19,15 @@ export const CORES3D = {
 
 export const ORDEM_EL = ['conhecimento', 'morte', 'energia', 'sangue', 'medo', 'orquidea']
 
+// Globais que a v1 tinha no escopo do arquivo único e o port precisava trazer:
+// sem elas o quadro estoura no instante em que recebe o primeiro agente.
+const PALETA3D = [0xc79a2e, 0xa4161a, 0x8a3fd1, 0x2e5aac, 0x8d93a0, 0xd62828, 0x3f6f63, 0x7a3b2e]
+
+const cargoCurto = (pts) => (pts >= 6000 ? 'INVESTIG.' : pts >= 2500 ? 'AGENTE' : 'RECRUTA')
+
+/** Na v1 havia correção de relógio contra o servidor; aqui o relógio é local. */
+const now = () => Date.now()
+
 export type Variante = 'sala' | 'mesa'
 
 export type Sala3D = {
