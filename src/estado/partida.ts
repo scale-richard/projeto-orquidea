@@ -59,6 +59,12 @@ const VAZIA: Partida = {
 }
 
 const CHAVE = 'orquidea_partida'
+/**
+ * O dossiê fica numa chave própria, nunca no canal: ele carrega os gabaritos.
+ * Persistir é o que permite o host recarregar a aba no meio da aula sem perder
+ * a trilha — antes ela só existia em memória.
+ */
+const CHAVE_DOSSIE = 'orquidea_dossie'
 const CANAL = 'orquidea'
 const MULTIPLICADOR = { facil: 1, medio: 1.5, dificil: 2 } as const
 
@@ -146,13 +152,27 @@ function meuId() {
   }
 }
 
+function lerDossie(): { trilha: Desafio[]; api: { base: string; token: string } | null } {
+  try {
+    const cru = localStorage.getItem(CHAVE_DOSSIE)
+    return cru ? JSON.parse(cru) : { trilha: [], api: null }
+  } catch {
+    return { trilha: [], api: null }
+  }
+}
+
 export const usePartida = create<Loja>((set, get) => ({
   ...ler(),
-  trilha: [],
+  trilha: lerDossie().trilha,
   euId: null,
 
   defina: (trilha, api) => {
     set({ trilha })
+    try {
+      localStorage.setItem(CHAVE_DOSSIE, JSON.stringify({ trilha, api }))
+    } catch {
+      /* sem espaço: a trilha segue valendo só nesta aba */
+    }
     // a api vira parte da partida: o aluno precisa dela para testar o próprio
     // código, e o token já está escrito no enunciado.
     get().mute((p) => ({ ...p, api }))
@@ -245,7 +265,8 @@ export const usePartida = create<Loja>((set, get) => ({
     }
   },
 
-  reinicie: () => get().mute(() => ({ ...VAZIA, codigo: codigoNovo() })),
+  reinicie: () =>
+    get().mute(() => ({ ...VAZIA, codigo: codigoNovo(), api: lerDossie().api })),
 }))
 
 /** Ranking derivado — nunca guardado, sempre calculado, pra não dessincronizar. */

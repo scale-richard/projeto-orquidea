@@ -44,13 +44,14 @@ export default function Host() {
   )
 
   // Em dev o dossiê é servido; em produção não, porque leva os gabaritos dentro.
+  // Se já houver um dossiê guardado desta máquina, ele vale e não refazemos o fetch.
   useEffect(() => {
-    if (!import.meta.env.DEV) return
+    if (!import.meta.env.DEV || trilha.length) return
     fetch('/src/dados/desafios.json')
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(carregar)
       .catch(() => {})
-  }, [carregar])
+  }, [carregar, trilha.length])
 
   // O passador de slides manda seta e espaço: é com ele que a aula é conduzida.
   useEffect(() => {
