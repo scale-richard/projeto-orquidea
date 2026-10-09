@@ -1,17 +1,9 @@
 @import "./tokens.css";
+@import "./base.css";
 @import "./cenas.css";
+@import "./telas.css";
 
-* { box-sizing: border-box; }
-
-html, body, #raiz { height: 100%; margin: 0; }
-
-body {
-  background: var(--void);
-  color: var(--bone);
-  font-family: var(--font);
-  -webkit-font-smoothing: antialiased;
-  overflow: hidden;
-}
+#raiz { min-height: 100%; }
 
 /* O look pixel vem daqui: tudo que é canvas ou sprite sobe sem suavização. */
 canvas, img { image-rendering: pixelated; }

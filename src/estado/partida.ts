@@ -175,7 +175,9 @@ export const usePartida = create<Loja>((set, get) => ({
     }
     // a api vira parte da partida: o aluno precisa dela para testar o próprio
     // código, e o token já está escrito no enunciado.
-    get().mute((p) => ({ ...p, api }))
+    // o código da sala nasce junto com o dossiê: a turma precisa dele para
+    // entrar antes da primeira ocorrência, não depois
+    get().mute((p) => ({ ...p, api, codigo: p.codigo || codigoNovo() }))
   },
 
   /** Chegou de outra aba: só reflete, não regrava (senão as abas ecoam entre si). */

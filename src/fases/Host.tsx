@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerBanco, trilha as sóTrilha } from '../dados/banco'
 import { usePartida, ouvirOutrasAbas, ROTULO_FASE, pontuar, ranking } from '../estado/partida'
+import { Logo, PilulaNivel, PilulaElemento } from '../componentes/ui'
 import { runner } from '../runner'
 import type { Spec } from '../runner/tipos'
 
@@ -152,115 +153,142 @@ export default function Host() {
   const aprovados = desta.filter((e) => e.aprovado === true).length
 
   return (
-    <div style={{ height: '100%', overflow: 'auto', padding: '28px clamp(16px,4vw,48px)', maxWidth: 1100, margin: '0 auto' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-        <div>
-          <p style={rotulo}>Operação</p>
-          <p style={{ fontFamily: 'var(--mono)', fontSize: '2rem', letterSpacing: '.2em', color: 'var(--gold)', margin: 0 }}>
-            {p.codigo || '----'}
-          </p>
+    <div className="h-page">
+      <header className="h-top">
+        <div className="row">
+          <Logo />
+          <span className="room-code">{p.codigo || '----'}</span>
+          {p.codigo && (
+            <a className="btn soft sm" href={`/telao/${p.codigo}`} target="_blank" rel="noopener">
+              Abrir telão
+            </a>
+          )}
         </div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <span style={{ fontFamily: 'var(--mono)', fontSize: 13, color: 'var(--bone-2)' }}>
-            {p.agentes.length} agente{p.agentes.length === 1 ? '' : 's'}
-          </span>
-          {p.codigo && <a href={`/telao/${p.codigo}`} target="_blank" rel="noopener">abrir telão</a>}
-          <button onClick={reinicie} style={botaoVazado}>Nova sala</button>
+        <div className="row">
+          <span className="lbl">{p.agentes.length} {p.agentes.length === 1 ? 'agente' : 'agentes'}</span>
+          {julgando && <span className="lbl" style={{ color: 'var(--gold)' }}>{julgando}</span>}
+          <button className="btn danger sm" onClick={reinicie}>Nova sala</button>
         </div>
       </header>
 
-      {erro && <p style={{ color: 'var(--crimson-hot)', fontFamily: 'var(--mono)', fontSize: 14 }}>{erro}</p>}
+      {erro && <p className="err" style={{ padding: '12px 22px' }}>{erro}</p>}
 
-      {!trilha.length && (
-        <p style={{ fontFamily: 'var(--mono)', fontSize: 14, lineHeight: 1.8, marginTop: 28 }}>
-          Carregue o dossiê (<code>desafios.json</code>). Ele fica só neste navegador.
-          <br />
-          <input type="file" accept="application/json"
-            onChange={async (e) => { const f = e.target.files?.[0]; if (f) carregar(JSON.parse(await f.text())) }} />
-        </p>
-      )}
+      {!trilha.length ? (
+        <div className="hero">
+          <div>
+            <h2>Carregue o dossiê</h2>
+            <p className="muted">
+              As ocorrências e seus gabaritos ficam só neste navegador. Selecione o arquivo <b>desafios.json</b>.
+            </p>
+            <p>
+              <input
+                type="file"
+                accept="application/json"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0]
+                  if (f) carregar(JSON.parse(await f.text()))
+                }}
+              />
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="h-grid">
+          <aside>
+            <span className="lbl">Dossiê</span>
+            <ol className="trail">
+              {trilha.map((d, i) => {
+                const marca = p.marcas[i]
+                const corrente = i === p.indice && p.fase !== 'lobby'
+                const classe = marca ? 'done' : corrente ? 'current' : i === p.indice + 1 ? 'next' : ''
+                return (
+                  <li key={d.key} className={classe}>
+                    <span className="n">{marca === true ? '✦' : marca === 'falhou' ? '✕' : i + 1}</span>
+                    <div>
+                      <div className="t">{d.title}</div>
+                      <PilulaElemento elemento={d.elemento} />
+                    </div>
+                    <PilulaNivel nivel={d.level} mult={false} />
+                  </li>
+                )
+              })}
+            </ol>
+          </aside>
 
-      {!!trilha.length && (
-        <>
-          <section style={{ margin: '28px 0', display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
-            <div>
-              <p style={rotulo}>Agora</p>
-              <h2 style={{ fontFamily: 'var(--title)', fontSize: '1.7rem', margin: 0 }}>{ROTULO_FASE[p.fase]}</h2>
+          <main className="stage">
+            <div className="stage-main">
+              <div>
+                <span className="lbl">Agora</span>
+                <h2>{ROTULO_FASE[p.fase]}</h2>
+                {oc && <p className="muted">{oc.title}</p>}
+              </div>
+              {p.fase !== 'fim' && (
+                <div className="row">
+                  <button className="btn xl" onClick={avance}>{PROXIMO[p.fase]}</button>
+                  <span className="muted">
+                    <span className="kbd">→</span> ou <span className="kbd">espaço</span>
+                  </span>
+                </div>
+              )}
             </div>
-            {p.fase !== 'fim' && <button onClick={avance} style={botaoCheio}>{PROXIMO[p.fase]}</button>}
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--bone-2)' }}>→ ou espaço avança</span>
-            {julgando && <span style={{ fontFamily: 'var(--mono)', fontSize: 12, color: 'var(--gold)' }}>{julgando}</span>}
-          </section>
 
-          {p.fase !== 'lobby' && oc && (
-            <section style={{ marginBottom: 24, fontFamily: 'var(--mono)', fontSize: 14, color: 'var(--bone-2)' }}>
-              {desta.length} envio{desta.length === 1 ? '' : 's'} · {aprovados} aprovado{aprovados === 1 ? '' : 's'}
-              <ul style={{ listStyle: 'none', padding: 0, margin: '10px 0 0', display: 'grid', gap: 6 }}>
-                {desta.map((e) => {
-                  const a = p.agentes.find((x) => x.id === e.agenteId)
-                  const cor = e.aprovado === null ? 'var(--bone-2)' : e.aprovado ? 'var(--gold)' : 'var(--crimson-hot)'
-                  return (
-                    <li key={e.agenteId}>
-                      <details>
-                        <summary style={{ cursor: 'pointer', color: cor }}>
-                          {a?.avatar} {a?.nick ?? e.agenteId.slice(0, 6)} — {e.aprovado === null ? 'aguardando parecer' : e.aprovado ? `+${e.pontos}` : 'reprovou'}
-                        </summary>
-                        {e.parecer && <p style={{ color: cor, margin: '6px 0' }}>{e.parecer}</p>}
-                        <pre style={{ background: 'var(--code-bg)', color: 'var(--code-ink)', padding: 10, borderRadius: 4, overflow: 'auto', fontSize: 12 }}>
-                          {e.codigo}
-                        </pre>
-                      </details>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )}
+            <div className="stats">
+              <div className="stat"><span className="lbl">Agentes</span><b>{p.agentes.length}</b></div>
+              <div className="stat"><span className="lbl">Selaram</span><b>{desta.length}</b></div>
+              <div className="stat"><span className="lbl">Aprovados</span><b>{aprovados}</b></div>
+              <div className="stat"><span className="lbl">Marcas</span><b>{p.marcas.filter((m) => m === true).length}/6</b></div>
+            </div>
 
-          <ol style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
-            {trilha.map((d, i) => {
-              const corrente = i === p.indice && p.fase !== 'lobby'
-              const marca = p.marcas[i]
-              return (
-                <li key={d.key} style={{
-                  display: 'grid', gridTemplateColumns: '2.2rem 1fr auto', gap: 12, alignItems: 'center',
-                  padding: '10px 14px', borderRadius: 4,
-                  border: '1px solid rgba(232,224,210,.14)',
-                  borderLeft: corrente ? '3px solid var(--crimson)' : '1px solid rgba(232,224,210,.14)',
-                  opacity: marca ? 0.55 : 1,
-                }}>
-                  <span style={{ fontFamily: 'var(--mono)', color: marca === true ? 'var(--gold)' : marca === 'falhou' ? 'var(--crimson-hot)' : 'var(--bone-2)' }}>
-                    {marca === true ? '✦' : marca === 'falhou' ? '✕' : i + 1}
-                  </span>
-                  <span style={{ fontFamily: 'var(--title)', fontWeight: 700 }}>{d.title}</span>
-                  <span style={{ fontFamily: 'var(--label)', letterSpacing: '.14em', fontSize: '.8rem', color: `var(--${d.elemento})` }}>
-                    {d.elemento} · {d.time_min} min
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
+            {p.fase !== 'lobby' && !!desta.length && (
+              <div className="card">
+                <span className="lbl">Arquivos recebidos</span>
+                <table className="subs">
+                  <thead>
+                    <tr><th>Agente</th><th>Parecer</th><th>Pontos</th></tr>
+                  </thead>
+                  <tbody>
+                    {desta.map((e) => {
+                      const a = p.agentes.find((x) => x.id === e.agenteId)
+                      const st = e.aprovado === null ? 'pending' : e.aprovado ? 'passed' : 'failed'
+                      return (
+                        <tr key={e.agenteId}>
+                          <td>{a?.avatar} {a?.nick ?? e.agenteId.slice(0, 6)}</td>
+                          <td>
+                            <span className={`st ${st}`}>
+                              {e.aprovado === null ? 'em análise' : e.aprovado ? 'selou' : 'falhou'}
+                            </span>
+                            {e.parecer && (
+                              <details>
+                                <summary>ver código e parecer</summary>
+                                <p className="muted">{e.parecer}</p>
+                                <pre>{e.codigo}</pre>
+                              </details>
+                            )}
+                          </td>
+                          <td className="mono">{e.aprovado ? '+' + e.pontos : '—'}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
-          {!!p.agentes.length && (
-            <section style={{ marginTop: 28 }}>
-              <p style={rotulo}>Quadro</p>
-              <ol style={{ fontFamily: 'var(--mono)', fontSize: 14, lineHeight: 1.9, paddingLeft: '1.4em' }}>
-                {ranking(p.agentes).map((a) => (
-                  <li key={a.id}>{a.avatar} {a.name} — {a.total} pts</li>
-                ))}
-              </ol>
-            </section>
-          )}
-        </>
+            {!!p.agentes.length && (
+              <div className="card">
+                <span className="lbl">Quadro</span>
+                <div className="chips" style={{ marginTop: 10 }}>
+                  {ranking(p.agentes).map((a, i) => (
+                    <span className="chip" key={a.id}>
+                      {i + 1}. {a.avatar} {a.name} · <b className="mono">{a.total}</b>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
       )}
     </div>
   )
 }
-
-const rotulo = { fontFamily: 'var(--label)', letterSpacing: '.18em', color: 'var(--bone-2)', margin: 0 } as const
-const botaoBase = {
-  font: 'inherit', fontFamily: 'var(--label)', textTransform: 'uppercase' as const,
-  letterSpacing: '.12em', padding: '10px 20px', borderRadius: 4, cursor: 'pointer',
-}
-const botaoCheio = { ...botaoBase, background: 'var(--crimson)', color: '#F7EFE3', border: '1px solid var(--crimson)' }
-const botaoVazado = { ...botaoBase, background: 'transparent', color: 'var(--bone)', border: '1px solid rgba(232,224,210,.28)' }

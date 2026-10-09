@@ -1,4 +1,3 @@
-import s from '../fases/Jogador.module.css'
 
 /**
  * Textarea com numeração ao lado. Tab insere indentação em vez de pular o foco,
@@ -15,8 +14,8 @@ export default function Editor({
 }) {
   const linhas = valor.split('\n').length
   return (
-    <div className={s.editor}>
-      <div className={s.gutter} aria-hidden="true">
+    <div className="editor">
+      <div className="gutter" aria-hidden="true">
         {Array.from({ length: linhas }, (_, i) => i + 1).join('\n')}
       </div>
       <textarea
