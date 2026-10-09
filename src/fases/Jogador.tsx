@@ -4,7 +4,7 @@ import Editor from '../componentes/Editor'
 import { Logo, PilulaNivel, PilulaElemento, PATENTE, Texto } from '../componentes/ui'
 import { useSala3D } from '../cenas/useSala3D'
 import { abrirDossie3D, abrirAmpulheta, type Dossie3D, type Ampulheta } from '../cenas/mesa'
-import { usePartida, ouvirOutrasAbas, ranking, AVATARES } from '../estado/partida'
+import { usePartida, ouvirPartida, ranking, AVATARES } from '../estado/partida'
 import { runner } from '../runner'
 import type { ResultadoExemplo } from '../runner/tipos'
 
@@ -16,7 +16,9 @@ export default function Jogador() {
   const { entre, sele, euId } = usePartida()
   useSala3D('mesa') // a mesa do agente é a mesma sala, de perto
 
+  const [sala, setSala] = useState(() => new URLSearchParams(location.search).get('sala')?.toUpperCase() ?? '')
   const [nick, setNick] = useState('')
+  const [recusa, setRecusa] = useState('')
   const [avatar, setAvatar] = useState(AVATARES[0]!)
   const [codigo, setCodigo] = useState('')
   const [exemplos, setExemplos] = useState<ResultadoExemplo[]>([])
@@ -28,7 +30,10 @@ export default function Jogador() {
   const dossie = useRef<Dossie3D | null>(null)
   const ampulheta = useRef<Ampulheta | null>(null)
 
-  useEffect(ouvirOutrasAbas, [])
+  useEffect(ouvirPartida, [])
+  useEffect(() => {
+    void usePartida.getState().retome()
+  }, [])
 
   const oc = p.vitrine[p.indice]
   const eu = p.agentes.find((a) => a.id === euId)
@@ -88,22 +93,49 @@ export default function Jogador() {
       <div className="join">
         <form
           className="join-card paper"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
-            if (nick.trim()) entre(nick.trim().slice(0, 24), avatar)
+            if (!nick.trim() || sala.trim().length < 4) return
+            setRecusa('')
+            const entrou = await entre(sala, nick.trim().slice(0, 24), avatar)
+            if (!entrou) setRecusa('Não encontrei essa operação. Confira o código no telão.')
           }}
         >
           <Logo />
           <h1>Identifique-se, agente</h1>
           <p className="muted">Ordo Realitas · célula gc-26</p>
+
+          <label htmlFor="sala">Código da operação</label>
+          <input
+            id="sala"
+            className="code-in"
+            type="text"
+            value={sala}
+            onChange={(e) => setSala(e.target.value.toUpperCase().slice(0, 4))}
+            maxLength={4}
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoFocus={!sala}
+          />
+
           <label htmlFor="nick">Nome de campo</label>
-          <input id="nick" type="text" value={nick} onChange={(e) => setNick(e.target.value)} maxLength={24} autoFocus />
+          <input
+            id="nick"
+            type="text"
+            value={nick}
+            onChange={(e) => setNick(e.target.value)}
+            maxLength={24}
+            autoFocus={!!sala}
+          />
+
           <label>Marca</label>
           <div className="avatar-grid">
             {AVATARES.map((a) => (
               <button key={a} type="button" aria-pressed={a === avatar} onClick={() => setAvatar(a)}>{a}</button>
             ))}
           </div>
+
+          <p className="err">{recusa}</p>
           <button className="btn" type="submit">Entrar na operação</button>
         </form>
       </div>

@@ -1,0 +1,42 @@
+import type { Partida, Ocorrencia, Fase, Marca } from './partida'
+
+export type Veredito = { agenteId: string; aprovado: boolean; pontos: number; parecer: string }
+
+/**
+ * O jogo não sabe por onde a partida trafega. Duas implementações:
+ *
+ * - local: localStorage + BroadcastChannel. Abas do mesmo navegador, sem
+ *   servidor. É o que permite ensaiar a aula inteira offline.
+ * - supabase: Postgres + Realtime. Máquinas diferentes, que é o caso da turma.
+ *
+ * As operações são por intenção, não "publique este objeto". É o que permite o
+ * RLS autorizar cada uma: o aluno só insere o próprio envio, só o host muda a
+ * fase e grava parecer. Um publicador genérico exigiria confiar no cliente.
+ */
+export type Transporte = {
+  nome: 'local' | 'supabase'
+
+  /** Host: cria (ou recupera) a sala com o dossiê carregado. */
+  abrirSala: (vitrine: Ocorrencia[], api: { base: string; token: string }) => Promise<Partida>
+
+  /** Aluno: entra pelo código que está no telão. Null quando a sala não existe. */
+  entrarNaSala: (codigo: string, nick: string, avatar: string) => Promise<Partida | null>
+
+  /** Reabre a sala que esta aba já estava acompanhando. */
+  retomar: () => Promise<Partida | null>
+
+  /** Host: avança a máquina de fases. */
+  mudarFase: (f: { fase: Fase; indice: number; terminaEm: number | null; marcas: Marca[] }) => Promise<void>
+
+  /** Aluno: envio único da ocorrência aberta. */
+  selar: (desafioKey: string, codigo: string, segundos: number) => Promise<void>
+
+  /** Host: grava o parecer de cada envio e soma os pontos. */
+  julgar: (desafioKey: string, vereditos: Veredito[]) => Promise<void>
+
+  /** Host: abandona a sala atual e começa outra. */
+  novaSala: () => Promise<void>
+
+  /** Avisa quando qualquer parte da partida mudou. */
+  ouvir: (aoMudar: (p: Partida) => void) => () => void
+}

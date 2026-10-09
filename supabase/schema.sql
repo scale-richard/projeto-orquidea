@@ -22,9 +22,15 @@ create table if not exists public.salas (
   codigo        text not null unique,
   host_id       uuid not null references auth.users on delete cascade,
   fase          text not null default 'lobby'
-                check (fase in ('lobby','rodando','parecer','quadro','fim')),
-  desafio_key   text,
+                check (fase in ('lobby','ocorrencia','parecer','quadro','fim')),
+  indice        int not null default -1,
   termina_em    timestamptz,
+  -- A parte pública das ocorrências (título, elemento, enunciado, código
+  -- quebrado, exemplos) e o estado das seis marcas. Gabarito e cenários de
+  -- teste nunca sobem: ficam no navegador do host.
+  vitrine       jsonb not null default '[]'::jsonb,
+  marcas        jsonb not null default '[]'::jsonb,
+  api           jsonb,
   criada_em     timestamptz not null default now()
 );
 
@@ -130,8 +136,8 @@ create policy envios_sela on public.envios
     and exists (
       select 1 from salas s
       where s.id = sala_id
-        and s.fase = 'rodando'
-        and s.desafio_key = envios.desafio_key
+        and s.fase = 'ocorrencia'
+        and s.vitrine -> s.indice ->> 'key' = envios.desafio_key
         and (s.termina_em is null or now() <= s.termina_em + interval '3 seconds')
     )
   );

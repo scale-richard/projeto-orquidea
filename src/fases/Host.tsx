@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerBanco, trilha as sóTrilha } from '../dados/banco'
-import { usePartida, ouvirOutrasAbas, ROTULO_FASE, pontuar, ranking } from '../estado/partida'
+import { usePartida, ouvirPartida, ROTULO_FASE, pontuar, ranking } from '../estado/partida'
 import { Logo, PilulaNivel, PilulaElemento } from '../componentes/ui'
 import { runner } from '../runner'
 import type { Spec } from '../runner/tipos'
@@ -15,7 +15,7 @@ const PROXIMO: Record<string, string> = {
 
 export default function Host() {
   const p = usePartida()
-  const { defina, avance, reinicie, mute, trilha, api } = usePartida()
+  const { defina, avance, reinicie, julgue, trilha, api } = usePartida()
   const [erro, setErro] = useState('')
   const [julgando, setJulgando] = useState('')
   const emCurso = useRef(false)
@@ -29,7 +29,10 @@ export default function Host() {
     }
   }, [])
 
-  useEffect(ouvirOutrasAbas, [])
+  useEffect(ouvirPartida, [])
+  useEffect(() => {
+    void usePartida.getState().retome()
+  }, [])
 
   const carregar = useCallback(
     (bruto: unknown) => {
@@ -117,28 +120,19 @@ export default function Host() {
 
     ;(async () => {
       try {
-        const vereditos: Record<string, { ok: boolean; feedback: string; pontos: number }> = {}
+        const vereditos = []
         for (let i = 0; i < pendentes.length; i++) {
           const env = pendentes[i]!
           if (montado.current) setJulgando(`julgando ${i + 1}/${pendentes.length}`)
           const v = await runner.validar(env.codigo, spec)
-          vereditos[env.agenteId] = {
-            ok: v.ok,
-            feedback: v.feedback,
+          vereditos.push({
+            agenteId: env.agenteId,
+            aprovado: v.ok,
+            parecer: v.feedback,
             pontos: v.ok ? pontuar(d.level, env.segundos, limiteS) : 0,
-          }
+          })
         }
-        mute((atual) => ({
-          ...atual,
-          envios: atual.envios.map((e) => {
-            const v = e.key === d.key ? vereditos[e.agenteId] : undefined
-            return v ? { ...e, aprovado: v.ok, pontos: v.pontos, parecer: v.feedback } : e
-          }),
-          agentes: atual.agentes.map((a) => {
-            const v = vereditos[a.id]
-            return v ? { ...a, pontos: a.pontos + v.pontos } : a
-          }),
-        }))
+        await julgue(d.key, vereditos)
       } catch (e) {
         if (montado.current) setErro('falha ao julgar: ' + String(e))
       } finally {
@@ -146,7 +140,7 @@ export default function Host() {
         if (montado.current) setJulgando('')
       }
     })()
-  }, [p.fase, p.indice, p.envios, trilha, api, mute])
+  }, [p.fase, p.indice, p.envios, trilha, api, julgue])
 
   const oc = p.vitrine[p.indice]
   const desta = p.envios.filter((e) => e.key === oc?.key)

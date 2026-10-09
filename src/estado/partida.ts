@@ -1,14 +1,16 @@
 import { create } from 'zustand'
 import type { Desafio } from '../dados/banco'
+import type { Transporte, Veredito } from './transporte'
+import { transporteLocal } from './transporte-local'
 
 /** As mesmas fases que a cena 3D entende — um vocabulário só, sem tradução no meio. */
 export type Fase = 'lobby' | 'ocorrencia' | 'parecer' | 'quadro' | 'fim'
 export type Marca = true | 'falhou' | null
 
 /**
- * A parte pública da ocorrência: o que telão e aluno precisam ver. Enunciado,
- * código quebrado e exemplos não são segredo — o aluno tem que lê-los. Ficam
- * de fora o `gabarito` e os `casos`, que são o que decide a aprovação.
+ * A parte pública da ocorrência. Enunciado, código quebrado e exemplos não são
+ * segredo — o aluno tem que lê-los. Ficam de fora o `gabarito` e os `casos`,
+ * que são o que decide a aprovação: esses nunca saem do navegador do host.
  */
 export type Ocorrencia = {
   key: string
@@ -46,7 +48,7 @@ export type Partida = {
   api: { base: string; token: string } | null
 }
 
-const VAZIA: Partida = {
+export const VAZIA: Partida = {
   codigo: '',
   fase: 'lobby',
   indice: -1,
@@ -58,17 +60,10 @@ const VAZIA: Partida = {
   api: null,
 }
 
-const CHAVE = 'orquidea_partida'
-/**
- * O dossiê fica numa chave própria, nunca no canal: ele carrega os gabaritos.
- * Persistir é o que permite o host recarregar a aba no meio da aula sem perder
- * a trilha — antes ela só existia em memória.
- */
 const CHAVE_DOSSIE = 'orquidea_dossie'
-const CANAL = 'orquidea'
 const MULTIPLICADOR = { facil: 1, medio: 1.5, dificil: 2 } as const
 
-const semGabarito = (d: Desafio): Ocorrencia => ({
+export const semGabarito = (d: Desafio): Ocorrencia => ({
   key: d.key,
   title: d.title,
   elemento: d.elemento,
@@ -86,61 +81,13 @@ export function pontuar(level: Desafio['level'], segundos: number, limiteS: numb
   return Math.round((1000 + 500 * sobra) * MULTIPLICADOR[level])
 }
 
-/**
- * Transporte local: localStorage guarda, BroadcastChannel avisa as outras abas.
- * Host numa aba, telão em outra, alunos em outras — sem servidor. É o que permite
- * ensaiar a aula inteira offline. Quando o Supabase entrar, ele troca só isto.
- *
- * Limite conhecido: o canal é da origem inteira, então em modo local o código
- * enviado por um aluno é legível pelas outras abas. No Supabase isso é fechado
- * por RLS (o aluno só lê o próprio envio) — ver supabase/schema.sql.
- */
-const canal = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CANAL) : null
-
-function ler(): Partida {
-  try {
-    const cru = localStorage.getItem(CHAVE)
-    return cru ? { ...VAZIA, ...JSON.parse(cru) } : VAZIA
-  } catch {
-    return VAZIA
-  }
-}
-
-/**
- * Nunca espalhe o store no payload: ele carrega funções (que não atravessam o
- * canal) e a trilha com os gabaritos dentro. Só os campos abaixo saem daqui.
- */
-const sóPartida = (e: Partida): Partida => ({
-  codigo: e.codigo,
-  fase: e.fase,
-  indice: e.indice,
-  marcas: e.marcas,
-  terminaEm: e.terminaEm,
-  vitrine: e.vitrine,
-  agentes: e.agentes,
-  envios: e.envios,
-  api: e.api,
-})
-
-type Loja = Partida & {
-  trilha: Desafio[] // só no navegador do host: contém gabarito
-  euId: string | null
-  defina: (t: Desafio[], api: { base: string; token: string }) => void
-  aplique: (p: Partida) => void
-  mute: (f: (p: Partida) => Partida) => void
-  entre: (nick: string, avatar: string) => void
-  sele: (codigo: string, segundos: number) => void
-  avance: () => void
-  reinicie: () => void
-}
-
-const codigoNovo = () => {
+export function codigoNovo() {
   const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
   return Array.from({ length: 4 }, () => letras[Math.floor(Math.random() * letras.length)]).join('')
 }
 
 const EU = 'orquidea_eu'
-function meuId() {
+export function meuId() {
   try {
     const guardado = sessionStorage.getItem(EU)
     if (guardado) return guardado
@@ -152,6 +99,11 @@ function meuId() {
   }
 }
 
+/**
+ * O dossiê fica numa chave própria, nunca no transporte: ele carrega os
+ * gabaritos. Persistir é o que permite o host recarregar a aba no meio da aula
+ * sem perder a trilha.
+ */
 function lerDossie(): { trilha: Desafio[]; api: { base: string; token: string } | null } {
   try {
     const cru = localStorage.getItem(CHAVE_DOSSIE)
@@ -161,129 +113,118 @@ function lerDossie(): { trilha: Desafio[]; api: { base: string; token: string } 
   }
 }
 
+type Loja = Partida & {
+  trilha: Desafio[] // só no navegador do host: contém gabarito
+  euId: string | null
+  transporte: Transporte
+  erroRede: string
+
+  defina: (t: Desafio[], api: { base: string; token: string }) => Promise<void>
+  entre: (codigo: string, nick: string, avatar: string) => Promise<boolean>
+  retome: () => Promise<void>
+  sele: (codigo: string, segundos: number) => Promise<void>
+  julgue: (desafioKey: string, v: Veredito[]) => Promise<void>
+  avance: () => Promise<void>
+  reinicie: () => Promise<void>
+  aplique: (p: Partida) => void
+}
+
 export const usePartida = create<Loja>((set, get) => ({
-  ...ler(),
+  ...VAZIA,
   trilha: lerDossie().trilha,
   euId: null,
+  transporte: transporteLocal,
+  erroRede: '',
 
-  defina: (trilha, api) => {
+  aplique: (p) => set(p),
+
+  defina: async (trilha, api) => {
     set({ trilha })
     try {
       localStorage.setItem(CHAVE_DOSSIE, JSON.stringify({ trilha, api }))
     } catch {
       /* sem espaço: a trilha segue valendo só nesta aba */
     }
-    // a api vira parte da partida: o aluno precisa dela para testar o próprio
-    // código, e o token já está escrito no enunciado.
-    // o código da sala nasce junto com o dossiê: a turma precisa dele para
-    // entrar antes da primeira ocorrência, não depois
-    get().mute((p) => ({ ...p, api, codigo: p.codigo || codigoNovo() }))
+    set(await get().transporte.abrirSala(trilha.map(semGabarito), api))
   },
 
-  /** Chegou de outra aba: só reflete, não regrava (senão as abas ecoam entre si). */
-  aplique: (p) => set({ ...sóPartida(p), api: p.api ?? get().api }),
-
-  /**
-   * Toda escrita relê o estado persistido antes de mudar. Várias abas escrevem
-   * na mesma partida (aluno entrando, aluno selando, host julgando) e sem isso
-   * a última a gravar apagaria o que as outras acabaram de fazer.
-   */
-  mute: (f) => {
-    const base: Partida = { ...ler(), api: ler().api ?? get().api }
-    const p = sóPartida(f(base))
-    try {
-      localStorage.setItem(CHAVE, JSON.stringify(p))
-    } catch {
-      /* aba anônima: a partida vive só em memória */
-    }
-    canal?.postMessage(p)
-    set(p)
+  entre: async (codigo, nick, avatar) => {
+    const p = await get().transporte.entrarNaSala(codigo.trim().toUpperCase(), nick, avatar)
+    if (!p) return false
+    set({ ...p, euId: meuId() })
+    return true
   },
 
-  entre: (nick, avatar) => {
-    const id = meuId()
-    set({ euId: id })
-    get().mute((p) => {
-      if (p.agentes.some((a) => a.id === id)) return p
-      return { ...p, agentes: [...p.agentes, { id, nick, avatar, pontos: 0 }] }
-    })
+  retome: async () => {
+    const p = await get().transporte.retomar()
+    if (p) set({ ...p, euId: meuId() })
   },
 
-  sele: (codigo, segundos) => {
-    const id = get().euId ?? meuId()
-    get().mute((p) => {
-      const oc = p.vitrine[p.indice]
-      if (!oc || p.fase !== 'ocorrencia') return p
-      if (p.envios.some((e) => e.agenteId === id && e.key === oc.key)) return p // envio único
-      return {
-        ...p,
-        envios: [
-          ...p.envios,
-          { agenteId: id, key: oc.key, codigo, segundos, aprovado: null, pontos: 0, parecer: '' },
-        ],
-      }
-    })
-  },
-
-  avance: () => {
+  sele: async (codigo, segundos) => {
     const e = get()
-    const total = e.trilha.length
+    const oc = e.vitrine[e.indice]
+    if (!oc || e.fase !== 'ocorrencia') return
+    await e.transporte.selar(oc.key, codigo, segundos)
+  },
+
+  julgue: async (desafioKey, vereditos) => {
+    await get().transporte.julgar(desafioKey, vereditos)
+  },
+
+  avance: async () => {
+    const e = get()
+    const total = e.vitrine.length
     if (!total) return
+    const t = e.transporte
 
     if (e.fase === 'lobby') {
-      return e.mute((p) => ({
-        ...p,
-        codigo: p.codigo || codigoNovo(),
+      return t.mudarFase({
         fase: 'ocorrencia',
         indice: 0,
+        terminaEm: Date.now() + e.vitrine[0]!.time_min * 60_000,
         marcas: Array(total).fill(null),
-        terminaEm: Date.now() + e.trilha[0]!.time_min * 60_000,
-        vitrine: e.trilha.map(semGabarito),
-      }))
-    }
-    if (e.fase === 'ocorrencia') return e.mute((p) => ({ ...p, fase: 'parecer', terminaEm: null }))
-    if (e.fase === 'parecer') {
-      return e.mute((p) => {
-        const oc = p.vitrine[p.indice]
-        const desta = p.envios.filter((x) => x.key === oc?.key)
-        const marcas = [...p.marcas]
-        // a marca sela se alguém da turma resolveu; ninguém resolveu, ela falha
-        marcas[p.indice] = desta.some((x) => x.aprovado) ? true : desta.length ? 'falhou' : null
-        return { ...p, fase: 'quadro', marcas }
       })
+    }
+    if (e.fase === 'ocorrencia') {
+      return t.mudarFase({ fase: 'parecer', indice: e.indice, terminaEm: null, marcas: e.marcas })
+    }
+    if (e.fase === 'parecer') {
+      const oc = e.vitrine[e.indice]
+      const desta = e.envios.filter((x) => x.key === oc?.key)
+      const marcas = [...e.marcas]
+      // a marca sela se alguém da turma resolveu; ninguém resolveu, ela falha
+      marcas[e.indice] = desta.some((x) => x.aprovado) ? true : desta.length ? 'falhou' : null
+      return t.mudarFase({ fase: 'quadro', indice: e.indice, terminaEm: null, marcas })
     }
     if (e.fase === 'quadro') {
       const proxima = e.indice + 1
-      return e.mute((p) =>
-        proxima >= total
-          ? { ...p, fase: 'fim', terminaEm: null }
-          : {
-              ...p,
-              fase: 'ocorrencia',
-              indice: proxima,
-              terminaEm: Date.now() + e.trilha[proxima]!.time_min * 60_000,
-            },
-      )
+      return proxima >= total
+        ? t.mudarFase({ fase: 'fim', indice: e.indice, terminaEm: null, marcas: e.marcas })
+        : t.mudarFase({
+            fase: 'ocorrencia',
+            indice: proxima,
+            terminaEm: Date.now() + e.vitrine[proxima]!.time_min * 60_000,
+            marcas: e.marcas,
+          })
     }
   },
 
-  reinicie: () =>
-    get().mute(() => ({ ...VAZIA, codigo: codigoNovo(), api: lerDossie().api })),
+  reinicie: async () => {
+    await get().transporte.novaSala()
+  },
 }))
+
+/** Liga a loja ao transporte. Chamar uma vez, no topo de cada tela. */
+export function ouvirPartida() {
+  const { transporte, aplique } = usePartida.getState()
+  return transporte.ouvir((p) => aplique(p))
+}
 
 /** Ranking derivado — nunca guardado, sempre calculado, pra não dessincronizar. */
 export const ranking = (agentes: Agente[]) =>
   [...agentes]
     .sort((a, b) => b.pontos - a.pontos || a.nick.localeCompare(b.nick))
     .map((a) => ({ id: a.id, name: a.nick, total: a.pontos, avatar: a.avatar }))
-
-/** Liga a loja às outras abas. Chamar uma vez, no topo de cada tela. */
-export function ouvirOutrasAbas() {
-  if (!canal) return () => {}
-  const aoReceber = (e: MessageEvent<Partida>) => usePartida.getState().aplique(e.data)
-  canal.addEventListener('message', aoReceber)
-  return () => canal.removeEventListener('message', aoReceber)
-}
 
 export const ROTULO_FASE: Record<Fase, string> = {
   lobby: 'Operação aberta',

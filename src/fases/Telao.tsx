@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSala3D } from '../cenas/useSala3D'
-import { usePartida, ouvirOutrasAbas, ranking } from '../estado/partida'
+import { usePartida, ouvirPartida, ranking } from '../estado/partida'
 import { Logo, Selo, PilulaNivel, PilulaElemento, AmpulhetaTV, Texto } from '../componentes/ui'
 
 export default function Telao() {
@@ -8,7 +8,10 @@ export default function Telao() {
   const p = usePartida()
   const [restante, setRestante] = useState(0)
 
-  useEffect(ouvirOutrasAbas, [])
+  useEffect(ouvirPartida, [])
+  useEffect(() => {
+    void usePartida.getState().retome()
+  }, [])
 
   // O relógio é do telão: a cena precisa de tempoFrac a cada quadro e a turma
   // precisa ver o número descendo. Um intervalo só alimenta os dois.
