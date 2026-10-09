@@ -250,16 +250,24 @@ function criarAmpulhetaHUD(el, larg = 28, alt = 46) {
   const g = new THREE.Group();
   const cima = new THREE.Mesh(new THREE.ConeGeometry(.5, .9, 6), vidro); cima.position.y = .95; cima.rotation.x = Math.PI;
   const baixo = new THREE.Mesh(new THREE.ConeGeometry(.5, .9, 6), vidro); baixo.position.y = .05;
+  // O vidro vai de y=-.4 (base do bulbo de baixo) a y=1.4 (topo do de cima),
+  // com o gargalo em y=.5. Tudo abaixo é ancorado nesses três números.
+  const FUNDO = -0.4, GARGALO = 0.5, TOPO = 1.4
+  // areia de cima: o que resta é a parte do funil junto ao gargalo, então ela
+  // encolhe ancorada no bico — não no centro, senão descola do gargalo.
   const aCima = new THREE.Mesh(new THREE.ConeGeometry(.44, .78, 6), areia); aCima.position.y = .92; aCima.rotation.x = Math.PI;
-  const aBaixo = new THREE.Mesh(new THREE.ConeGeometry(.44, .1, 6), areia); aBaixo.position.y = .06;
+  // monte de baixo: cone unitário, redimensionado a cada quadro para caber
+  // dentro do bulbo. Antes tinha raio fixo .44 e atravessava a parede do vidro.
+  const aBaixo = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 6), areia); aBaixo.position.y = FUNDO;
   const fio = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .5, 4), areia); fio.position.y = .55;
   const tampa = new THREE.Mesh(new THREE.BoxGeometry(1.3, .14, 1.3), madeira); tampa.position.y = 1.44;
-  const pe = new THREE.Mesh(new THREE.BoxGeometry(1.3, .14, 1.3), madeira); pe.position.y = -.04;
+  const pe = new THREE.Mesh(new THREE.BoxGeometry(1.3, .14, 1.3), madeira); pe.position.y = FUNDO - .07;
   // montantes ligando as tábuas: é o que faz a peça ler como ampulheta
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const poste = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.5, .1), madeira);
-    poste.position.set(Math.cos(a) * .55, .7, Math.sin(a) * .55);
+    const alturaPoste = (TOPO + .04) - (FUNDO - .04)
+    const poste = new THREE.Mesh(new THREE.BoxGeometry(.1, alturaPoste, .1), madeira);
+    poste.position.set(Math.cos(a) * .55, FUNDO - .04 + alturaPoste / 2, Math.sin(a) * .55);
     g.add(poste);
   }
   g.add(new THREE.LineSegments(new THREE.EdgesGeometry(cima.geometry), aresta).translateY(.95).rotateX(Math.PI));
@@ -280,16 +288,26 @@ function criarAmpulhetaHUD(el, larg = 28, alt = 46) {
     const t = relogio.getElapsedTime();
     g.rotation.y = t * .5;
     const f = Math.max(0, Math.min(1, frac));
-    aCima.scale.set(f, f, f); aCima.position.y = .92 - (1 - f) * .3;
-    aBaixo.scale.y = Math.max(.1, (1 - f) * 7.5); aBaixo.position.y = .06 + (1 - f) * .2;
+    // cima: encolhe presa no gargalo
+    aCima.scale.set(f, f, f); aCima.position.y = GARGALO + .39 * f;
+    // baixo: monte com a base no fundo do bulbo. O raio acompanha a parede do
+    // vidro naquela altura, com folga, para nunca escapar pelos lados.
+    const alturaMonte = Math.max(.02, (1 - f) * (GARGALO - FUNDO) * .94);
+    aBaixo.scale.set(.46, alturaMonte, .46);
+    aBaixo.position.y = FUNDO + .02 + alturaMonte / 2;
+    const topoMonte = FUNDO + .02 + alturaMonte;
     const correndo = f > .02 && f < .99;
     fio.visible = correndo;
+    if (correndo) {
+      fio.scale.y = Math.max(.05, (GARGALO - topoMonte) / .5);
+      fio.position.y = (GARGALO + topoMonte) / 2;
+    }
     // cada grão desce do gargalo até o monte de baixo e recomeça, defasado dos outros
     graos.forEach((grao) => {
       grao.visible = correndo;
       if (!correndo) return;
       const q = (t * 1.6 + grao.userData.fase) % 1;
-      grao.position.set(0, .78 - q * .68, 0);
+      grao.position.set(0, GARGALO - q * (GARGALO - topoMonte), 0);
       grao.scale.setScalar(1 - q * .35);
     });
     areia.color.setHex(f < .2 ? 0xD62828 : 0xE3A21A);
