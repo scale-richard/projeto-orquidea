@@ -6,6 +6,13 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY
 /** `?demo` roda sem servidor: backend falso no navegador, uma aba por agente. */
 export const DEMO = new URLSearchParams(location.search).has('demo')
 
+/**
+ * Se o build saiu com as variáveis de ambiente. Falso é o caso perigoso: a tela
+ * abre igual, mas cada máquina fica com a própria sala no localStorage e os
+ * alunos nunca aparecem no telão. Por isso quem conduz precisa ver isso escrito.
+ */
+export const temSupabase = Boolean(url && key)
+
 export const sb = createClient(url ?? 'http://demo.invalido', key ?? 'demo', {
   auth: { persistSession: true, autoRefreshToken: true },
   realtime: { params: { eventsPerSecond: 20 } },

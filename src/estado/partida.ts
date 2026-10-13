@@ -2,6 +2,19 @@ import { create } from 'zustand'
 import type { Desafio } from '../dados/banco'
 import type { Transporte, Veredito } from './transporte'
 import { transporteLocal } from './transporte-local'
+import { transporteSupabase } from './transporte-supabase'
+import { DEMO, temSupabase } from '../supabase'
+
+/**
+ * Qual transporte conduz a partida.
+ *
+ * Com Supabase configurado, é ele — é o único que faz a sala existir entre
+ * máquinas. Sem as variáveis de ambiente, ou com `?demo` na URL, cai no local:
+ * serve para ensaiar a aula inteira sozinho, em abas do mesmo navegador, sem
+ * depender de rede.
+ */
+export const transporteEscolhido: Transporte =
+  temSupabase && !DEMO ? transporteSupabase : transporteLocal
 
 /** As mesmas fases que a cena 3D entende — um vocabulário só, sem tradução no meio. */
 export type Fase = 'lobby' | 'ocorrencia' | 'parecer' | 'quadro' | 'fim'
@@ -75,6 +88,23 @@ export const semGabarito = (d: Desafio): Ocorrencia => ({
   examples: d.examples,
 })
 
+/**
+ * A ocorrência ainda fechada: só o que o telão precisa para desenhar o selo e
+ * dizer "3 de 6". O enunciado, o código quebrado e os exemplos entram quando o
+ * host libera — antes disso não existem fora do navegador dele.
+ */
+export const talao = (d: Desafio): Ocorrencia => ({
+  key: d.key,
+  title: '',
+  elemento: d.elemento,
+  level: d.level,
+  time_min: d.time_min,
+  fn: '',
+  story: '',
+  broken_code: '',
+  examples: [],
+})
+
 /** Mesma regra da v1: base por acertar, bônus por sobrar tempo, vezes a patente. */
 export function pontuar(level: Desafio['level'], segundos: number, limiteS: number) {
   const sobra = Math.max(0, 1 - segundos / limiteS)
@@ -133,7 +163,7 @@ export const usePartida = create<Loja>((set, get) => ({
   ...VAZIA,
   trilha: lerDossie().trilha,
   euId: null,
-  transporte: transporteLocal,
+  transporte: transporteEscolhido,
   erroRede: '',
 
   aplique: (p) => set(p),
@@ -145,7 +175,7 @@ export const usePartida = create<Loja>((set, get) => ({
     } catch {
       /* sem espaço: a trilha segue valendo só nesta aba */
     }
-    set(await get().transporte.abrirSala(trilha.map(semGabarito), api))
+    set(await get().transporte.abrirSala(trilha.map(talao), api))
   },
 
   entre: async (codigo, nick, avatar) => {
@@ -183,6 +213,7 @@ export const usePartida = create<Loja>((set, get) => ({
         indice: 0,
         terminaEm: Date.now() + e.vitrine[0]!.time_min * 60_000,
         marcas: Array(total).fill(null),
+        revelar: e.trilha[0] ? semGabarito(e.trilha[0]) : undefined,
       })
     }
     if (e.fase === 'ocorrencia') {
@@ -205,6 +236,7 @@ export const usePartida = create<Loja>((set, get) => ({
             indice: proxima,
             terminaEm: Date.now() + e.vitrine[proxima]!.time_min * 60_000,
             marcas: e.marcas,
+            revelar: e.trilha[proxima] ? semGabarito(e.trilha[proxima]) : undefined,
           })
     }
   },

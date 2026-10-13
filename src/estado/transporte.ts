@@ -25,8 +25,22 @@ export type Transporte = {
   /** Reabre a sala que esta aba já estava acompanhando. */
   retomar: () => Promise<Partida | null>
 
-  /** Host: avança a máquina de fases. */
-  mudarFase: (f: { fase: Fase; indice: number; terminaEm: number | null; marcas: Marca[] }) => Promise<void>
+  /**
+   * Host: avança a máquina de fases.
+   *
+   * `revelar` é a ocorrência que passa a valer agora. A sala nasce com as seis
+   * em forma de talão — key, elemento, nível e tempo, o bastante para o selo e
+   * para a contagem — e o enunciado de cada uma só é publicado no momento em
+   * que ela abre. Sem isso, um aluno com o DevTools lê os seis enunciados no
+   * primeiro minuto e trabalha adiantado.
+   */
+  mudarFase: (f: {
+    fase: Fase
+    indice: number
+    terminaEm: number | null
+    marcas: Marca[]
+    revelar?: Ocorrencia
+  }) => Promise<void>
 
   /** Aluno: envio único da ocorrência aberta. */
   selar: (desafioKey: string, codigo: string, segundos: number) => Promise<void>

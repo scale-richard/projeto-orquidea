@@ -74,8 +74,11 @@ export const transporteLocal: Transporte = {
     return p.codigo ? p : null
   },
 
-  async mudarFase({ fase, indice, terminaEm, marcas }) {
-    gravar((p) => ({ ...p, fase, indice, terminaEm, marcas }))
+  async mudarFase({ fase, indice, terminaEm, marcas, revelar }) {
+    gravar((p) => {
+      const vitrine = revelar ? p.vitrine.map((o, i) => (i === indice ? revelar : o)) : p.vitrine
+      return { ...p, fase, indice, terminaEm, marcas, vitrine }
+    })
   },
 
   async selar(desafioKey, codigo, segundos) {
