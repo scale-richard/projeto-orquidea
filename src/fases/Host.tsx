@@ -64,6 +64,10 @@ export default function Host() {
       try {
         const r = await fetch('/src/dados/desafios.json', { cache: 'no-store' })
         if (!r.ok) return // em produção é esperado: o host escolhe o arquivo
+        // Em produção o dossiê não é publicado, e o SPA responde index.html com
+        // status 200 para qualquer caminho. Sem conferir o tipo, o JSON.parse
+        // engasgaria no HTML e a tela abriria com um erro em vez do seletor.
+        if (!(r.headers.get('content-type') ?? '').includes('json')) return
         const bruto = JSON.parse(await r.text())
         if (vivo) carregar(bruto)
       } catch (e) {

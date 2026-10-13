@@ -25,9 +25,31 @@ function Carregando() {
   )
 }
 
+/**
+ * Sem isto, um endereço errado digitado pelo aluno cai na tela crua do React
+ * Router — "Hey developer 👋" e um stack trace. No meio da aula, o aluno precisa
+ * de um caminho de volta, não de um aviso para quem programou.
+ */
+function Perdido() {
+  return (
+    <div className="join">
+      <div className="join-card paper">
+        <h1>Endereço fora do arquivo</h1>
+        <p className="muted">
+          Esta página não existe. Para entrar na operação, abra o endereço que está no telão.
+        </p>
+        <a className="btn" href="/">
+          Ir para a entrada
+        </a>
+      </div>
+    </div>
+  )
+}
+
 export const rotas = createBrowserRouter([
   { path: '/', element: espera(<Jogador />) },
   { path: '/host', element: espera(<Host />) },
   { path: '/telao/:codigo', element: espera(<Telao />) },
   { path: '/diag', element: espera(<Diagnostico />) },
+  { path: '*', element: <Perdido /> },
 ])

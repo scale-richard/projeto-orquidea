@@ -10,5 +10,8 @@ export default defineConfig({
     proxy: { '/api': { target: 'http://127.0.0.1:8899', changeOrigin: true } },
   },
   worker: { format: 'es' },
-  build: { target: 'es2022', sourcemap: true },
+  // sourcemap fica fora: publicá-lo entrega 4,9 MB do TypeScript original a
+  // quem abrir o DevTools, incluindo a tela do host e o runner. O gabarito não
+  // está lá, mas a fonte do jogo está, e o combinado é que o aluno não a veja.
+  build: { target: 'es2022', sourcemap: false },
 })
