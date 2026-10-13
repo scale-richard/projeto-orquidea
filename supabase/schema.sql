@@ -109,9 +109,12 @@ drop policy if exists agentes_visiveis on public.agentes;
 create policy agentes_visiveis on public.agentes
   for select using (esta_na_sala(sala_id) or e_host_da_sala(sala_id));
 
+-- `pontos = 0` no insert não é detalhe: sem ele o aluno entra na sala já
+-- declarando a própria pontuação, e o `using (id = auth.uid())` da política de
+-- update não impediria nada, porque a fraude aconteceria na entrada.
 drop policy if exists agentes_entram on public.agentes;
 create policy agentes_entram on public.agentes
-  for insert with check (id = auth.uid());
+  for insert with check (id = auth.uid() and pontos = 0);
 
 -- O agente mexe no próprio nick/avatar; os pontos quem escreve é o host,
 -- porque é no navegador dele que o validador roda.
@@ -156,9 +159,21 @@ begin
   end if;
 end $$;
 
-alter publication supabase_realtime add table public.salas;
-alter publication supabase_realtime add table public.agentes;
-alter publication supabase_realtime add table public.envios;
+-- `add table` não é idempotente: na segunda vez estoura com "already member of
+-- publication" e aborta o resto do arquivo. Como o schema é feito para rodar de
+-- novo, cada tabela entra só se ainda não estiver lá.
+do $$
+declare t text;
+begin
+  foreach t in array array['salas','agentes','envios'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
 
 -- Realtime respeita RLS: o aluno não recebe o código dos outros no WebSocket.
 alter table public.salas   replica identity full;
