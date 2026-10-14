@@ -10,6 +10,15 @@ import type { ResultadoExemplo } from '../runner/tipos'
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
+/** Indenta o corpo quando é JSON; se não for, mostra como veio. */
+function formatarJson(corpo: string) {
+  try {
+    return JSON.stringify(JSON.parse(corpo), null, 2)
+  } catch {
+    return corpo
+  }
+}
+
 export default function Jogador() {
   const [abrindo, setAbrindo] = useState(() => !aberturaJaVista())
   const p = usePartida()
@@ -266,20 +275,6 @@ export default function Jogador() {
           <section>
             <div className="dossie3d" ref={caixaDossie} />
             <p className="lbl" style={{ marginTop: 8, opacity: 0.55 }}>Arraste para girar · dois cliques para centralizar</p>
-            {!!exemplos.length && (
-              <ul className="examples">
-                {exemplos.map((r, i) => (
-                  <li key={i} className={`ex ${r.ok ? 'ok' : 'no'}`}>
-                    <i className="d" />
-                    <div>
-                      <div>{r.call}</div>
-                      <div className="exp">esperado: {r.expected}</div>
-                      {!r.ok && <span className="got">obtido: {r.got}</span>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
           </section>
 
           <section>
@@ -299,6 +294,41 @@ export default function Jogador() {
             <p className="muted" style={{ margin: '10px 0 0' }}>
               {estado || 'Teste quantas vezes quiser. O selo é único: depois de enviado, o arquivo vai para análise da Ordem.'}
             </p>
+            {!!exemplos.length && (
+              <ul className="examples">
+                {exemplos.map((r, i) => (
+                  <li key={i} className={`ex ${r.ok ? 'ok' : 'no'}`}>
+                    <i className="d" />
+                    <div>
+                      <div>{r.call}</div>
+                      <div className="exp">esperado: {r.expected}</div>
+                      {!r.ok && <span className="got">obtido: {r.got}</span>}
+                      {/* O que a função pediu e o que a API devolveu. É a
+                          informação que ele teria no trabalho de verdade: sem
+                          ela, "deu 0" não ensina nada; com ela, o 401 em tela
+                          explica sozinho por que o total não veio. */}
+                      {!!r.chamadas?.length && (
+                        <details className="tracado">
+                          <summary>
+                            resposta da API ({r.chamadas.length}{' '}
+                            {r.chamadas.length === 1 ? 'chamada' : 'chamadas'})
+                          </summary>
+                          {r.chamadas.map((c, j) => (
+                            <div className="chamada" key={j}>
+                              <div className="linha">
+                                <span className={`status s${Math.floor(c.status / 100)}`}>{c.status}</span>
+                                <code>{c.url.replace(location.origin, '')}</code>
+                              </div>
+                              <pre>{formatarJson(c.corpo)}</pre>
+                            </div>
+                          ))}
+                        </details>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
             {!!oc!.story && <div className="story" hidden><Texto texto={oc!.story} /></div>}
           </section>
         </div>

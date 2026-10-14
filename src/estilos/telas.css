@@ -46,10 +46,30 @@
 .carimbo3d{position:absolute;top:18px;right:10px;z-index:2;transform:rotate(7deg);font-family:var(--type);font-size:.72rem;letter-spacing:.16em;
   color:rgba(164,22,26,.8);border:2px solid rgba(164,22,26,.6);border-radius:2px;padding:3px 9px;text-transform:uppercase;pointer-events:none}
 .editor .gutter{font-family:var(--mono);font-size:14px;line-height:1.65;color:var(--code-dim);text-align:right;padding:16px 8px 16px 14px;user-select:none;white-space:pre;overflow:hidden}
-.editor textarea{font-family:var(--mono);font-size:14px;line-height:1.65;background:transparent;color:var(--code-ink);border:0;padding:16px 16px 16px 8px;
-  resize:vertical;min-height:330px;white-space:pre;overflow:auto;tab-size:4;caret-color:var(--gold)}
+/* O realce e o textarea precisam ser tipograficamente idênticos: mesma fonte,
+   mesmo corpo, mesma entrelinha, mesmo padding, mesma tabulação. Qualquer
+   diferença desencontra o cursor do texto colorido. */
+.editor .campo{position:relative;min-height:330px}
+.editor .realce,.editor textarea{font-family:var(--mono);font-size:14px;line-height:1.65;
+  padding:16px 16px 16px 8px;white-space:pre;tab-size:4;margin:0;border:0;overflow:auto}
+.editor .realce{position:absolute;inset:0;color:var(--code-ink);pointer-events:none;
+  overflow:hidden;background:transparent}
+.editor textarea{position:relative;width:100%;height:100%;min-height:330px;display:block;
+  background:transparent;color:transparent;caret-color:var(--gold);resize:vertical}
+.editor textarea::selection{background:rgba(199,154,46,.3);color:transparent}
 .editor textarea:focus{outline:none}
 .editor textarea[readonly]{opacity:.7}
+
+/* Cores do realce, tiradas da paleta do jogo: ouro para o vocabulário da
+   linguagem, carmim para texto literal, e o resto em tons de osso. */
+.c-chave{color:var(--gold)}
+.c-nome{color:var(--bone);font-weight:600}
+.c-func{color:#8fb3d9}
+.c-texto{color:#d98a7a}
+.c-numero{color:#c9a86a}
+.c-nota{color:var(--code-dim);font-style:italic}
+.c-op{color:#b9705f}
+.c-pont{color:var(--bone-2)}
 .console{font-family:var(--mono);font-size:.8rem;background:#100E0D;color:var(--gold);border:1px solid rgba(199,154,46,.25);border-radius:4px;padding:10px 12px;
   white-space:pre-wrap;max-height:160px;overflow:auto;margin-top:10px}
 .actions{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:14px}
@@ -197,3 +217,22 @@
 .endereco .muted{font-size:11px}
 .endereco .row{gap:6px}
 .room-code.grande{font-size:30px;letter-spacing:.3em;color:var(--gold)}
+
+/* O nome da chamada é o título do resultado: precisa de contraste, não de
+   discrição. Antes herdava um tom apagado e sumia dentro da caixa vermelha. */
+.examples .ex > div > div:first-child{color:var(--bone);font-family:var(--mono);font-size:12.5px}
+
+/* ── o que a API respondeu, no teste de evidências ── */
+.tracado{margin-top:8px}
+.tracado summary{cursor:pointer;font-family:var(--label);text-transform:uppercase;
+  letter-spacing:.14em;font-size:.74rem;color:var(--bone-2);user-select:none}
+.tracado summary:hover{color:var(--gold)}
+.chamada{margin:8px 0 0;border-left:2px solid rgba(232,224,210,.14);padding-left:10px}
+.chamada .linha{display:flex;gap:8px;align-items:baseline;font-family:var(--mono);font-size:12px}
+.chamada .linha code{color:var(--bone-2);word-break:break-all}
+.chamada .status{font-weight:700;padding:1px 6px;border-radius:3px;font-size:11px}
+.chamada .status.s2{color:#8fd99a;background:rgba(143,217,154,.12)}
+.chamada .status.s4,.chamada .status.s5{color:var(--crimson-hot);background:rgba(214,40,40,.12)}
+.chamada pre{font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--code-dim);
+  background:rgba(0,0,0,.3);border-radius:3px;padding:8px 10px;margin:6px 0 0;
+  max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word}

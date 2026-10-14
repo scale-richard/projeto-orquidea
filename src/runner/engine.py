@@ -50,7 +50,7 @@ class Cliente:
             # Uma Resposta nova a cada vez: o código do agente é dele, e se ele
             # mexer no objeto não pode contaminar o julgamento dos outros.
             st, txt, cab = guardada
-            self.chamadas.append({"url": url, "status": st})
+            self.chamadas.append({"url": url, "status": st, "auth": chave[1]})
             return Resposta(st, txt, dict(cab), url)
         x = _XHR.new()
         x.open("GET", url, False)
@@ -62,7 +62,7 @@ class Cliente:
             if ":" in linha:
                 k, v = linha.split(":", 1)
                 brutos[k.strip().lower()] = v.strip()
-        self.chamadas.append({"url": url, "status": x.status})
+        self.chamadas.append({"url": url, "status": x.status, "auth": chave[1]})
         _CACHE[chave] = (x.status, x.responseText, dict(brutos))
         return Resposta(x.status, x.responseText, brutos, url)
 
@@ -93,6 +93,31 @@ class _Guard:
     def __exit__(self, *a):
         builtins.__import__ = _real_import; sys.stdout = self.old
         return False
+def _tracado(cli):
+    """O que a função pediu à API e o que voltou, para o agente depurar.
+
+    É a informação que ele teria no trabalho de verdade: a URL exata, o status
+    e o corpo da resposta. Sem isso, "deu 0" não ensina nada — com isso, o 401
+    em tela explica sozinho por que o total não veio.
+    """
+    if cli is None:
+        return []
+    saida = []
+    for c in (getattr(cli, "chamadas", []) or [])[:6]:
+        corpo = _CACHE.get((c["url"], c.get("auth", "")), (None, "", {}))[1]
+        if not corpo:
+            for (u, _a), (st, txt, _h) in _CACHE.items():
+                if u == c["url"]:
+                    corpo = txt
+                    break
+        saida.append({
+            "url": c["url"],
+            "status": c["status"],
+            "corpo": (corpo or "")[:600],
+        })
+    return saida
+
+
 def run_examples(code, tests_json):
     carga = json.loads(tests_json)
     if isinstance(carga, dict):
@@ -115,9 +140,17 @@ def run_examples(code, tests_json):
                     exec(code, ns)
                     got = eval(t["call"], ns)
                     exp = eval(t["expected"], {"__builtins__": __builtins__}, {"TOKEN": token})
-                    out["results"].append({"ok": bool(_eq(got, exp)), "got": _short(got)})
+                    out["results"].append({
+                        "call": t.get("call", ""), "expected": t.get("expected", ""),
+                        "ok": bool(_eq(got, exp)), "got": _short(got),
+                        "chamadas": _tracado(ns.get("api")),
+                    })
                 except Exception as e:
-                    out["results"].append({"ok": False, "got": ("%s: %s" % (type(e).__name__, e))[:200]})
+                    out["results"].append({
+                        "call": t.get("call", ""), "expected": t.get("expected", ""),
+                        "ok": False, "got": ("%s: %s" % (type(e).__name__, e))[:200],
+                        "chamadas": _tracado(ns.get("api")),
+                    })
         out["stdout"] = g.buf.getvalue()[-1500:]
     return json.dumps(out, ensure_ascii=False)
 def _amb(spec):

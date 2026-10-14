@@ -18,7 +18,16 @@ export type Veredito = {
   error?: string
 }
 
-export type ResultadoExemplo = { call: string; expected: string; got: string; ok: boolean }
+/** Uma chamada que a função do agente fez à API, com o que voltou. */
+export type Chamada = { url: string; status: number; corpo: string }
+
+export type ResultadoExemplo = {
+  call: string
+  expected: string
+  got: string
+  ok: boolean
+  chamadas?: Chamada[]
+}
 export type Exemplos = { results: ResultadoExemplo[]; error?: string }
 
 export type Pedido =
