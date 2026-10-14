@@ -55,8 +55,14 @@ export type Transporte = {
     revelar?: Ocorrencia
   }) => Promise<void>
 
-  /** Aluno: envio único da ocorrência aberta. */
-  selar: (desafioKey: string, codigo: string, segundos: number) => Promise<void>
+  /**
+   * Aluno: envio único da ocorrência aberta.
+   *
+   * Devolve o motivo quando não dá. Uma recusa do banco — ocorrência já
+   * encerrada, envio repetido — não pode virar exceção engolida: o agente
+   * clica, nada acontece, e ele não tem como saber se mandou ou não.
+   */
+  selar: (desafioKey: string, codigo: string, segundos: number) => Promise<{ ok: boolean; motivo?: string }>
 
   /** Host: grava o parecer de cada envio e soma os pontos. */
   julgar: (desafioKey: string, vereditos: Veredito[]) => Promise<void>

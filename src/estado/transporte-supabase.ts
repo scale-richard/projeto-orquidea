@@ -291,9 +291,9 @@ export const transporteSupabase: Transporte = {
   },
 
   async selar(desafioKey, codigo, segundos) {
-    if (!salaId) return
+    if (!salaId) return { ok: false, motivo: 'Esta aba não está em nenhuma operação.' }
     const u = (await sb.auth.getUser()).data.user
-    if (!u) return
+    if (!u) return { ok: false, motivo: 'Sua sessão caiu. Recarregue a página e entre de novo.' }
     const { error } = await sb.from('envios').insert({
       sala_id: salaId,
       agente_id: u.id,
@@ -301,9 +301,15 @@ export const transporteSupabase: Transporte = {
       codigo,
       segundos,
     })
+    if (!error) return { ok: true }
     // 23505 é o envio único batendo na primary key: selar duas vezes não é erro
     // de rede, é a regra funcionando.
-    if (error && error.code !== '23505') throw error
+    if (error.code === '23505') return { ok: true }
+    // 42501 é o RLS recusando: na prática, a ocorrência já foi encerrada.
+    if (error.code === '42501') {
+      return { ok: false, motivo: 'A Ordem já encerrou esta ocorrência — o envio não entra mais.' }
+    }
+    return { ok: false, motivo: `Não consegui selar: ${error.message}` }
   },
 
   async julgar(desafioKey, vereditos: Veredito[]) {

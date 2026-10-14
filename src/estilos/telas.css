@@ -260,3 +260,7 @@
   padding:3px 8px;cursor:pointer;font-size:14px;line-height:1.4;opacity:.65}
 .btn-som:hover{opacity:1;border-color:var(--gold)}
 .feedback .lbl{display:block;margin-bottom:8px;color:var(--crimson)}
+.aviso-tempo{margin:10px 0 0;padding:8px 12px;border-left:2px solid var(--gold);
+  background:rgba(199,154,46,.08);color:var(--gold);font-size:.92rem}
+.recado{padding:9px 13px;border-left:2px solid var(--crimson-hot);
+  background:rgba(214,40,40,.1);color:var(--bone);font-size:.94rem;white-space:pre-wrap}

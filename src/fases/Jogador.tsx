@@ -34,6 +34,7 @@ export default function Jogador() {
   const [nick, setNick] = useState('')
   const [recusa, setRecusa] = useState('')
   const [entrando, setEntrando] = useState(false)
+  const [selando, setSelando] = useState(false)
   // Briefing só no primeiro acesso desta aba: quem recarrega no meio da aula
   // não quer ler a abertura de novo com o tempo correndo.
   const [briefing, setBriefing] = useState(false)
@@ -352,7 +353,14 @@ export default function Jogador() {
           <section>
             <div className="console3d">
               <span className="etiqueta">Terminal da Ordem · Python</span>
-              <Editor valor={codigo} aoMudar={setCodigo} />
+              <Editor
+                valor={codigo}
+                aoMudar={setCodigo}
+                semColar
+                aoTentarColar={() =>
+                  setEstado('Colar está desativado nesta operação. O registro tem que sair das suas mãos.')
+                }
+              />
             </div>
             <div className="actions">
               <div className="row">
@@ -361,15 +369,33 @@ export default function Jogador() {
               </div>
               <button
                 className="btn"
-                onClick={() => {
-                  somSelo()
-                  sele(codigo, Math.max(0, oc!.time_min * 60 - relogio))
+                disabled={selando}
+                onClick={async () => {
+                  setSelando(true)
+                  setEstado('')
+                  const r = await sele(codigo, Math.max(0, oc!.time_min * 60 - relogio))
+                  if (r.ok) somSelo()
+                  else setEstado(r.motivo ?? 'Não consegui selar.')
+                  setSelando(false)
                 }}
               >
                 Selar correção
               </button>
             </div>
-            <p className="muted" style={{ margin: '10px 0 0' }}>
+            {relogio <= 0 && (
+              // O relógio zerou, mas quem encerra a ocorrência é quem conduz.
+              // Enquanto ela não fecha, o envio ainda entra — vale os pontos
+              // base, sem o bônus de tempo. Dizer isso evita o pânico de achar
+              // que perdeu a vez.
+              <p className="aviso-tempo">
+                Tempo esgotado. Você ainda pode selar enquanto a Ordem não
+                encerrar a ocorrência — sem o bônus de tempo.
+              </p>
+            )}
+            {/* Quando há recado — colagem recusada, selo que não entrou, ajuste
+                de formatação — ele não pode sair no mesmo cinza da dica de
+                rodapé, que ninguém lê. */}
+            <p className={estado ? 'recado' : 'muted'} style={{ margin: '10px 0 0' }}>
               {estado || 'Teste quantas vezes quiser. O selo é único: depois de enviado, o arquivo vai para análise da Ordem.'}
             </p>
             {!!exemplos.length && (

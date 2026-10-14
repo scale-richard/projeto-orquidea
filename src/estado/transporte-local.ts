@@ -85,6 +85,7 @@ export const transporteLocal: Transporte = {
 
   async selar(desafioKey, codigo, segundos) {
     const id = meuId()
+    const antes = ler().envios.length
     gravar((p) =>
       p.envios.some((e) => e.agenteId === id && e.key === desafioKey)
         ? p // envio único
@@ -96,6 +97,7 @@ export const transporteLocal: Transporte = {
             ],
           },
     )
+    return { ok: true, motivo: ler().envios.length === antes ? 'Você já selou esta ocorrência.' : undefined }
   },
 
   async julgar(desafioKey, vereditos) {

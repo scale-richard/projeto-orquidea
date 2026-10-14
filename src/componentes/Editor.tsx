@@ -16,10 +16,15 @@ export default function Editor({
   valor,
   aoMudar,
   travado = false,
+  semColar = false,
+  aoTentarColar,
 }: {
   valor: string
   aoMudar: (v: string) => void
   travado?: boolean
+  /** Recusa colar, copiar e recortar dentro do terminal. */
+  semColar?: boolean
+  aoTentarColar?: () => void
 }) {
   const fundo = useRef<HTMLPreElement>(null)
   const linhas = valor.split('\n').length
@@ -51,6 +56,29 @@ export default function Editor({
             f.scrollTop = e.currentTarget.scrollTop
             f.scrollLeft = e.currentTarget.scrollLeft
           }}
+          // Bloquear cópia e colagem é um limite de sala de aula, não uma
+          // garantia: quem souber abrir o DevTools contorna em dez segundos.
+          // Serve para que a resposta pronta não circule por acidente no chat
+          // da turma, e para que o esforço de colar seja maior que o de pensar.
+          onPaste={
+            semColar
+              ? (e) => {
+                  e.preventDefault()
+                  aoTentarColar?.()
+                }
+              : undefined
+          }
+          onCopy={semColar ? (e) => e.preventDefault() : undefined}
+          onCut={semColar ? (e) => e.preventDefault() : undefined}
+          onContextMenu={semColar ? (e) => e.preventDefault() : undefined}
+          onDrop={
+            semColar
+              ? (e) => {
+                  e.preventDefault()
+                  aoTentarColar?.()
+                }
+              : undefined
+          }
           onChange={(e) => aoMudar(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Tab') return

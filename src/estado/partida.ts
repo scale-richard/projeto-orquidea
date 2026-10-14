@@ -153,7 +153,7 @@ type Loja = Partida & {
   entre: (codigo: string, nick: string, avatar: string) => Promise<boolean>
   retome: (codigoPedido?: string) => Promise<void>
   espelhe: (codigo: string) => Promise<void>
-  sele: (codigo: string, segundos: number) => Promise<void>
+  sele: (codigo: string, segundos: number) => Promise<{ ok: boolean; motivo?: string }>
   julgue: (desafioKey: string, v: Veredito[]) => Promise<void>
   avance: () => Promise<void>
   reinicie: () => Promise<void>
@@ -207,8 +207,14 @@ export const usePartida = create<Loja>((set, get) => ({
   sele: async (codigo, segundos) => {
     const e = get()
     const oc = e.vitrine[e.indice]
-    if (!oc || e.fase !== 'ocorrencia') return
-    await e.transporte.selar(oc.key, codigo, segundos)
+    if (!oc || e.fase !== 'ocorrencia') {
+      return { ok: false, motivo: 'A ocorrência não está aberta.' }
+    }
+    try {
+      return await e.transporte.selar(oc.key, codigo, segundos)
+    } catch (err) {
+      return { ok: false, motivo: err instanceof Error ? err.message : String(err) }
+    }
   },
 
   julgue: async (desafioKey, vereditos) => {
