@@ -22,8 +22,13 @@ export type Transporte = {
   /** Aluno: entra pelo código que está no telão. Null quando a sala não existe. */
   entrarNaSala: (codigo: string, nick: string, avatar: string) => Promise<Partida | null>
 
-  /** Reabre a sala que esta aba já estava acompanhando. */
-  retomar: () => Promise<Partida | null>
+  /**
+   * Reabre a sala que esta aba já estava acompanhando.
+   *
+   * `codigoPedido` é o código que o endereço nomeia. Quando ele não bate com a
+   * sala guardada, a guardada é descartada: o link é mais novo que o navegador.
+   */
+  retomar: (codigoPedido?: string) => Promise<Partida | null>
 
   /**
    * Host: avança a máquina de fases.

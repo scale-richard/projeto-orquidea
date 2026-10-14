@@ -151,7 +151,7 @@ type Loja = Partida & {
 
   defina: (t: Desafio[], api: { base: string; token: string }) => Promise<void>
   entre: (codigo: string, nick: string, avatar: string) => Promise<boolean>
-  retome: () => Promise<void>
+  retome: (codigoPedido?: string) => Promise<void>
   sele: (codigo: string, segundos: number) => Promise<void>
   julgue: (desafioKey: string, v: Veredito[]) => Promise<void>
   avance: () => Promise<void>
@@ -167,7 +167,10 @@ export const usePartida = create<Loja>((set, get) => ({
   transporte: transporteEscolhido,
   erroRede: '',
 
-  aplique: (p) => set(p),
+  // A sala vazia chega quando a operação foi encerrada. O euId precisa cair
+  // junto: mantido, o aluno continuaria "sendo" um agente de uma sala que não
+  // existe mais, e a tela não voltaria para a identificação.
+  aplique: (p) => set(p.codigo ? p : { ...p, euId: null }),
 
   defina: async (trilha, api) => {
     set({ trilha })
@@ -187,10 +190,11 @@ export const usePartida = create<Loja>((set, get) => ({
     return true
   },
 
-  retome: async () => {
+  retome: async (codigoPedido) => {
     const t = get().transporte
-    const p = await t.retomar()
+    const p = await t.retomar(codigoPedido)
     if (p) set({ ...p, euId: await t.identidade() })
+    else set({ ...VAZIA, euId: null })
   },
 
   sele: async (codigo, segundos) => {

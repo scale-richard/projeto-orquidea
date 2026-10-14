@@ -33,9 +33,18 @@ export default function Jogador() {
   const ampulheta = useRef<Ampulheta | null>(null)
 
   useEffect(ouvirPartida, [])
+
+  /**
+   * Retomar a sala guardada é o que deixa o aluno recarregar a página no meio
+   * da ocorrência sem perder nada. Mas quando ele chega por um link que nomeia
+   * outra operação, é o link que vale: senão a sala velha no navegador ganha
+   * da sala nova no endereço, e o aluno é devolvido a uma operação encerrada
+   * sem entender por quê — abrir uma aba anônima "resolvia", que é o sintoma
+   * clássico de estado velho mandando mais que a URL.
+   */
   useEffect(() => {
-    void usePartida.getState().retome()
-  }, [])
+    void usePartida.getState().retome(sala || undefined)
+  }, [sala])
 
   const oc = p.vitrine[p.indice]
   const eu = p.agentes.find((a) => a.id === euId)

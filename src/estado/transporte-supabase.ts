@@ -30,6 +30,19 @@ const guardarSalaId = (id: string) => {
   }
 }
 
+function esquecerSala() {
+  salaId = null
+  if (inscricao) {
+    void sb.removeChannel(inscricao)
+    inscricao = null
+  }
+  try {
+    localStorage.removeItem(CHAVE_SALA)
+  } catch {
+    /* nada a limpar */
+  }
+}
+
 let salaId: string | null = lerSalaId()
 
 /** Linhas como o banco as guarda. Só o que este arquivo precisa enxergar. */
@@ -127,7 +140,17 @@ function avisar() {
   pendente = setTimeout(async () => {
     const meu = ++selo
     const p = salaId ? await montar(salaId) : null
-    if (p && meu === selo) ouvintes.forEach((ao) => ao(p))
+    if (meu !== selo) return
+    if (p) {
+      ouvintes.forEach((ao) => ao(p))
+      return
+    }
+    // A sala sumiu debaixo de quem estava dentro: o host abriu outra operação e
+    // esta foi encerrada. Sem avisar, o aluno fica congelado na última tela que
+    // viu, achando que o jogo travou. Devolvido ao estado vazio, ele cai na
+    // identificação e pode entrar na operação nova.
+    esquecerSala()
+    ouvintes.forEach((ao) => ao({ ...VAZIA }))
   }, 120)
 }
 
@@ -150,6 +173,18 @@ export const transporteSupabase: Transporte = {
     await sessaoAnonima()
     const u = (await sb.auth.getUser()).data.user
     if (!u) throw new Error('não consegui abrir sessão para conduzir')
+
+    // As salas anteriores deste host deixam de existir. Enquanto elas ficavam
+    // de pé, o aluno que tinha a aba aberta — ou o link velho no histórico —
+    // seguia entrando numa operação abandonada, sem nada na tela dizendo isso.
+    // Agentes e envios caem junto, por cascade.
+    await sb.from('salas').delete().eq('host_id', u.id)
+
+    // Encerra o que esta credencial abriu antes. Sem isto a sala de ontem
+    // continua no ar, e o aluno que guardou o endereço volta para ela: a turma
+    // se divide em duas operações sem ninguém perceber. Agentes e envios das
+    // salas antigas saem junto, por cascade.
+    await sb.from('salas').delete().eq('host_id', u.id)
 
     // Código curto e legível de longe: o aluno vai digitá-lo olhando o telão.
     // `codigo` é unique, então em colisão o banco recusa e a gente tenta outro.
@@ -202,11 +237,30 @@ export const transporteSupabase: Transporte = {
     return montar(sala.id)
   },
 
+  /**
+   * Retoma a sala que esta aba acompanhava — mas só se o endereço não pedir
+   * outra. O aluno guarda a sala no navegador para sobreviver ao F5, e isso se
+   * voltava contra ele: aberto o link de uma operação nova, a sala guardada
+   * ganhava e ele caía na de ontem, sem nada na tela explicando.
+   *
+   * Devolve null quando a sala guardada não existe mais — foi encerrada — e aí
+   * a tela volta à identificação em vez de ficar num estado morto.
+   */
   async retomar() {
+    const pedida = new URLSearchParams(location.search).get('sala')?.trim().toUpperCase()
     const id = lerSalaId()
     if (!id) return null
+
     const p = await montar(id)
-    if (!p) return null
+    if (!p) {
+      esquecerSala()
+      return null
+    }
+    if (pedida && p.codigo !== pedida) {
+      esquecerSala()
+      return null
+    }
+
     salaId = id
     acompanhar(id)
     return p
@@ -282,14 +336,7 @@ export const transporteSupabase: Transporte = {
   },
 
   async novaSala() {
-    if (inscricao) void sb.removeChannel(inscricao)
-    inscricao = null
-    salaId = null
-    try {
-      localStorage.removeItem(CHAVE_SALA)
-    } catch {
-      /* nada a limpar */
-    }
+    esquecerSala()
   },
 
   async identidade() {

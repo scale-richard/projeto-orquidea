@@ -91,9 +91,24 @@ create policy salas_host_cria on public.salas
   for insert with check (host_id = auth.uid());
 
 -- Só o host muda a fase e libera ocorrência. Era isto que a v1 não conseguia garantir.
+-- Quem conduz pode apagar as salas que criou, e só essas. É o que permite
+-- abrir uma operação nova encerrando as anteriores de verdade: sem apagar, a
+-- sala antiga continua no ar e o aluno que guardou o endereço volta para ela.
+drop policy if exists salas_host_encerra on public.salas;
+create policy salas_host_encerra on public.salas
+  for delete using (host_id = auth.uid());
+
 drop policy if exists salas_host_conduz on public.salas;
 create policy salas_host_conduz on public.salas
   for update using (host_id = auth.uid()) with check (host_id = auth.uid());
+
+-- Sem política de delete, sala nenhuma era apagável pela API: as antigas
+-- ficavam de pé para sempre, e o aluno com o link velho continuava entrando
+-- numa operação que o professor já tinha abandonado. Agentes e envios caem
+-- junto, por cascade.
+drop policy if exists salas_host_apaga on public.salas;
+create policy salas_host_apaga on public.salas
+  for delete using (host_id = auth.uid());
 
 -- Todo mundo na sala vê os agentes: é o que alimenta o quadro e o pódio.
 drop policy if exists agentes_visiveis on public.agentes;

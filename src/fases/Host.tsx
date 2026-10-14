@@ -55,6 +55,7 @@ export default function Host() {
   const { defina, avance, reinicie, troqueDossie, julgue, trilha, api } = usePartida()
   const [erro, setErro] = useState('')
   const [julgando, setJulgando] = useState('')
+  const [confirmando, setConfirmando] = useState(false)
   const emCurso = useRef(false)
   const montado = useRef(true)
   // O StrictMode desmonta e remonta: sem reerguer a flag aqui, ela ficava
@@ -212,7 +213,22 @@ export default function Host() {
           {!!trilha.length && (
             <button className="btn ghost sm" onClick={troqueDossie}>Trocar dossiê</button>
           )}
-          <button className="btn danger sm" onClick={reinicie}>Nova sala</button>
+          {/* Abrir outra sala apaga a atual, com os pontos dentro. Com a turma
+              em campo isso pede dois cliques — um deslize aqui custa a aula. */}
+          <button
+            className="btn danger sm"
+            onClick={() => {
+              if (p.agentes.length && !confirmando) {
+                setConfirmando(true)
+                setTimeout(() => setConfirmando(false), 4000)
+                return
+              }
+              setConfirmando(false)
+              void reinicie()
+            }}
+          >
+            {confirmando ? `Apagar ${p.agentes.length} e recomeçar?` : 'Nova sala'}
+          </button>
         </div>
       </header>
 

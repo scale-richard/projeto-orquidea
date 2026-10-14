@@ -69,9 +69,11 @@ export const transporteLocal: Transporte = {
     )
   },
 
-  async retomar() {
+  async retomar(codigoPedido) {
     const p = ler()
-    return p.codigo ? p : null
+    if (!p.codigo) return null
+    if (codigoPedido && p.codigo !== codigoPedido.toUpperCase()) return null
+    return p
   },
 
   async mudarFase({ fase, indice, terminaEm, marcas, revelar }) {
