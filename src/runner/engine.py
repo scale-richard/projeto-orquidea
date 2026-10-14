@@ -21,6 +21,14 @@ class Resposta:
     def __repr__(self):
         return "<Resposta [%s]>" % self.status_code
 
+# Respostas já obtidas, por (url, credencial). O Arquivo da Ordem é estático:
+# a mesma URL com a mesma credencial devolve sempre o mesmo corpo. Sem isto,
+# julgar 50 agentes num desafio que percorre páginas refaz a mesma dezena de
+# chamadas 50 vezes — e cada uma atravessa a rede. A contagem de chamadas, que
+# é o que pega quem burla o limite, continua contando todas.
+_CACHE = {}
+
+
 class Cliente:
     """Cliente HTTP síncrono, com a mesma cara do requests."""
     def __init__(self, base):
@@ -36,6 +44,14 @@ class Cliente:
         if _XHR is None:
             raise RuntimeError("cliente HTTP indisponível fora do navegador")
         url = self._url(caminho, params)
+        chave = (url, str((headers or {}).get("Authorization", "")))
+        guardada = _CACHE.get(chave)
+        if guardada is not None:
+            # Uma Resposta nova a cada vez: o código do agente é dele, e se ele
+            # mexer no objeto não pode contaminar o julgamento dos outros.
+            st, txt, cab = guardada
+            self.chamadas.append({"url": url, "status": st})
+            return Resposta(st, txt, dict(cab), url)
         x = _XHR.new()
         x.open("GET", url, False)
         for k, v in (headers or {}).items():
@@ -47,6 +63,7 @@ class Cliente:
                 k, v = linha.split(":", 1)
                 brutos[k.strip().lower()] = v.strip()
         self.chamadas.append({"url": url, "status": x.status})
+        _CACHE[chave] = (x.status, x.responseText, dict(brutos))
         return Resposta(x.status, x.responseText, brutos, url)
 
 _BLOCK = {"js", "pyodide", "pyodide_js", "micropip", "pyodide_http", "pyscript"}
@@ -124,6 +141,32 @@ def _limites(cli, lim, chamada):
                         return "%s pediu limite=%d. Nesta operação o limite por página é %d." % (chamada, v, lim["limite_max"])
     return None
 
+# O esperado de cada cenário não depende de quem enviou: é o gabarito rodando
+# contra a mesma API, com os mesmos argumentos. Recalcular isso para cada aluno
+# dobrava o trabalho e as chamadas HTTP do julgamento — com uma turma de 50 isso
+# é a diferença entre segundos e minutos de tela parada. O worker vive durante a
+# aula inteira, então guardar por ocorrência basta.
+_ESPERADOS = {}
+
+def _chave_spec(spec):
+    return json.dumps([spec.get("fn"), spec.get("gabarito"), spec.get("casos"),
+                       spec.get("base")], sort_keys=True)
+
+def _esperados_da_ocorrencia(spec, fn, casos, base, intervalo):
+    chave = _chave_spec(spec)
+    if chave not in _ESPERADOS:
+        ns_g = {"__name__": "gabarito"}
+        exec(spec["gabarito"], ns_g)
+        gab = ns_g[fn]
+        saida = []
+        for i, c in enumerate(casos):
+            if intervalo and i:
+                time.sleep(intervalo)
+            saida.append(gab(Cliente(base), *copy.deepcopy(c)))
+        _ESPERADOS[chave] = saida
+    return _ESPERADOS[chave]
+
+
 def validar(code, spec_json):
     spec = json.loads(spec_json)
     fn = spec["fn"]
@@ -132,13 +175,11 @@ def validar(code, spec_json):
 
     if spec.get("modo") == "api":
         base = spec["base"]; lim = spec.get("limites", {}); amb = _amb(spec)
-        ns_g = {"__name__": "gabarito"}
-        exec(spec["gabarito"], ns_g)
-        gab = ns_g[fn]
         casos = [eval(c, {}, dict(amb)) for c in spec["casos"]]
         casos = [c if isinstance(c, tuple) else (c,) for c in casos]
         intervalo = float(spec.get("intervalo_s", 0) or 0)
         with _Guard():
+            esperados = _esperados_da_ocorrencia(spec, fn, casos, base, intervalo)
             try:
                 compile(code, "<resposta>", "exec")
             except SyntaxError as e:
@@ -160,7 +201,7 @@ def validar(code, spec_json):
                     got = f(cli, *copy.deepcopy(c))
                 except Exception as e:
                     return res(False, "%s deu erro: %s: %s" % (chamada, type(e).__name__, e), i)
-                esperado = gab(Cliente(base), *copy.deepcopy(c))
+                esperado = esperados[i]
                 aviso = _limites(cli, lim, chamada)
                 if aviso:
                     return res(False, aviso, i)
