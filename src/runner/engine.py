@@ -66,6 +66,65 @@ class Cliente:
         _CACHE[chave] = (x.status, x.responseText, dict(brutos))
         return Resposta(x.status, x.responseText, brutos, url)
 
+# Caracteres que o Python recusa e que o agente não vê na tela. Chegam quando o
+# código é colado de um chat, de um PDF ou do próprio enunciado: espaço
+# inquebrável, espaço fino, aspa tipográfica, travessão. O erro que aparece
+# ("invalid non-printable character U+00A0") não tem relação nenhuma com o que
+# ele escreveu, e ele conclui que mexer no código quebrou tudo.
+_INVISIVEIS = {
+    "\u00a0": " ", "\u2007": " ", "\u2009": " ", "\u202f": " ", "\u3000": " ",
+    "\ufeff": "", "\u200b": "", "\u200c": "", "\u200d": "",
+}
+_TIPOGRAFICOS = {
+    "\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'",
+    "\u2013": "-", "\u2014": "-", "\u2212": "-",
+}
+
+
+def _normalizar(code, tipograficos=False):
+    code = code.replace("\r\n", "\n").replace("\r", "\n")
+    for de, para in _INVISIVEIS.items():
+        code = code.replace(de, para)
+    if tipograficos:
+        for de, para in _TIPOGRAFICOS.items():
+            code = code.replace(de, para)
+    return code
+
+
+def _preparar(code):
+    """Devolve (codigo, aviso) com o código em estado de compilar.
+
+    Tenta o original primeiro: o que o agente escreveu é o que vale, e trocar
+    caracteres à revelia estragaria um texto que ele queira literal. Só quando
+    a compilação falha é que as substituições entram, uma camada por vez, e
+    sempre acompanhadas de um aviso — ele precisa saber o que foi ajustado,
+    senão aprende errado.
+    """
+    tentativas = [
+        (code, None),
+        (_normalizar(code), "Havia espaços invisíveis no código (vindos de cópia e cola) — foram trocados por espaços comuns."),
+        (_normalizar(code, True), "Havia espaços invisíveis e aspas/traços tipográficos (vindos de cópia e cola) — foram trocados pelos equivalentes do teclado."),
+        (_normalizar(code, True).expandtabs(4), "O código misturava tabulação e espaços na indentação — as tabulações viraram 4 espaços."),
+    ]
+    erro = None
+    for tentativa, aviso in tentativas:
+        try:
+            compile(tentativa, "<seu código>", "exec")
+            return tentativa, aviso
+        except SyntaxError as e:
+            if erro is None:
+                erro = e
+    return code, None
+
+
+def _erro_de_sintaxe(e, code):
+    """Mensagem de sintaxe com a linha à vista, e não só o número dela."""
+    linhas = code.split("\n")
+    trecho = linhas[e.lineno - 1].rstrip() if e.lineno and 0 < e.lineno <= len(linhas) else ""
+    base = "Erro de sintaxe na linha %s: %s" % (e.lineno, e.msg)
+    return base + ("\n    " + trecho if trecho else "")
+
+
 _BLOCK = {"js", "pyodide", "pyodide_js", "micropip", "pyodide_http", "pyscript"}
 _real_import = builtins.__import__
 def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -152,11 +211,14 @@ def run_examples(code, tests_json):
     else:
         tests, base, token = carga, None, ""
     out = {"error": None, "results": [], "stdout": ""}
+    code, aviso = _preparar(code)
+    if aviso:
+        out["aviso"] = aviso
     with _Guard() as g:
         try:
             compile(code, "<seu código>", "exec")
         except SyntaxError as e:
-            out["error"] = "Erro de sintaxe na linha %s: %s" % (e.lineno, e.msg)
+            out["error"] = _erro_de_sintaxe(e, code)
         else:
             for t in tests:
                 ns = {"__name__": "__main__"}
@@ -237,12 +299,16 @@ def validar(code, spec_json):
         casos = [eval(c, {}, dict(amb)) for c in spec["casos"]]
         casos = [c if isinstance(c, tuple) else (c,) for c in casos]
         intervalo = float(spec.get("intervalo_s", 0) or 0)
+        # O julgamento precisa aceitar exatamente o que o teste de evidências
+        # aceitou. Sem esta linha, um código colado passava no teste e reprovava
+        # na hora que valia — o pior desencontro possível para quem está jogando.
+        code, _aviso = _preparar(code)
         with _Guard():
             esperados = _esperados_da_ocorrencia(spec, fn, casos, base, intervalo)
             try:
                 compile(code, "<resposta>", "exec")
             except SyntaxError as e:
-                return res(False, "Erro de sintaxe na linha %s: %s" % (e.lineno, e.msg))
+                return res(False, _erro_de_sintaxe(e, code))
             ns = {"__name__": "__main__"}
             try:
                 exec(code, ns)
@@ -278,11 +344,12 @@ def validar(code, spec_json):
     casos += [gerar(rnd) for _ in range(int(spec.get("n_aleatorios", 150)))]
     casos = [c if isinstance(c, tuple) else (c,) for c in casos]
     esperados = [gab(*copy.deepcopy(c)) for c in casos]
+    code, _aviso = _preparar(code)
     with _Guard():
         try:
             compile(code, "<resposta>", "exec")
         except SyntaxError as e:
-            return res(False, "Erro de sintaxe na linha %s: %s" % (e.lineno, e.msg))
+            return res(False, _erro_de_sintaxe(e, code))
         ns = {"__name__": "__main__"}
         try:
             exec(code, ns)

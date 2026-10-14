@@ -28,7 +28,12 @@ export type ResultadoExemplo = {
   ok: boolean
   chamadas?: Chamada[]
 }
-export type Exemplos = { results: ResultadoExemplo[]; error?: string }
+export type Exemplos = {
+  results: ResultadoExemplo[]
+  error?: string
+  /** O que foi ajustado no código para ele compilar (colagem, tabulação). */
+  aviso?: string
+}
 
 export type Pedido =
   | { id: number; op: 'validate'; code: string; payload: Spec }

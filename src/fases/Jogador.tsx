@@ -319,7 +319,10 @@ export default function Jogador() {
     setEstado(runner.pronto ? 'Rodando as evidências…' : 'Carregando o Python no seu navegador (só na primeira vez)…')
     const r = await runner.exemplos(codigo, oc.examples, p.api.base, p.api.token)
     setExemplos(r.results)
-    setEstado(r.error ?? '')
+    // O aviso conta o que foi ajustado para o código compilar. Sem ele o
+    // agente não entende por que o arquivo dele "passou a funcionar sozinho",
+    // e repete a colagem com caractere invisível na próxima ocorrência.
+    setEstado(r.error ?? r.aviso ?? '')
   }
 
   return (
