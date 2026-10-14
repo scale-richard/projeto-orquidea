@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useParams } from 'react-router'
 import { ligar as ligarSom, definirPadrao, ambienteLigar, ambienteDesligar, somMarca, somAbertura } from '../som'
 import { useSala3D } from '../cenas/useSala3D'
 import { usePartida, ouvirPartida, ranking } from '../estado/partida'
@@ -16,6 +17,13 @@ export default function Telao() {
    * áudio. Qualquer tecla ou clique na sala serve, e o passador de slides do
    * host conta — por isso escuta os dois.
    */
+  // O código está no endereço: é por ele que o telão acha a sala, e é o que
+  // permite projetar de outra máquina que nunca conduziu nada.
+  const { codigo } = useParams()
+  useEffect(() => {
+    if (codigo) void usePartida.getState().espelhe(codigo)
+  }, [codigo])
+
   useEffect(() => definirPadrao(false), [])
 
   useEffect(() => {
@@ -44,9 +52,10 @@ export default function Telao() {
     }
     ambienteDesligar()
   }, [p.fase, p.indice])
-  useEffect(() => {
-    void usePartida.getState().retome()
-  }, [])
+  // Sem `retome()` aqui: `espelhe` já cobre os dois casos — a sala guardada e
+  // a sala só nomeada no endereço. Os dois juntos corriam, e o retome, que não
+  // acha nada num navegador novo, zerava o que o espelho tinha acabado de
+  // carregar; o telão de outra máquina abria em branco.
 
   // O relógio é do telão: a cena precisa de tempoFrac a cada quadro e a turma
   // precisa ver o número descendo. Um intervalo só alimenta os dois.

@@ -93,6 +93,32 @@ class _Guard:
     def __exit__(self, *a):
         builtins.__import__ = _real_import; sys.stdout = self.old
         return False
+def _resumo(txt):
+    """Corpo da resposta pronto para leitura.
+
+    Cortar o texto cru em N caracteres quebrava o JSON no meio, e o que chegava
+    na tela não era indentável — por isso aparecia tudo numa linha só. Aqui a
+    poda acontece ANTES: listas longas ficam com os primeiros itens e uma marca
+    dizendo quantos faltam, e só então o documento é formatado. O agente vê a
+    forma inteira da resposta, que é o que ele precisa para achar a chave certa.
+    """
+    try:
+        dados = json.loads(txt)
+    except Exception:
+        return (txt or "")[:600]
+
+    def podar(v, prof=0):
+        if isinstance(v, list):
+            if len(v) > 3:
+                return [podar(x, prof + 1) for x in v[:3]] + ["… mais %d itens" % (len(v) - 3)]
+            return [podar(x, prof + 1) for x in v]
+        if isinstance(v, dict):
+            return {k: podar(x, prof + 1) for k, x in v.items()}
+        return v
+
+    return json.dumps(podar(dados), ensure_ascii=False, indent=2)[:1400]
+
+
 def _tracado(cli):
     """O que a função pediu à API e o que voltou, para o agente depurar.
 
@@ -113,7 +139,7 @@ def _tracado(cli):
         saida.append({
             "url": c["url"],
             "status": c["status"],
-            "corpo": (corpo or "")[:600],
+            "corpo": _resumo(corpo),
         })
     return saida
 

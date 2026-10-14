@@ -343,6 +343,23 @@ export const transporteSupabase: Transporte = {
     esquecerSala()
   },
 
+  async espelhar(codigo) {
+    // Precisa de sessão: ler a sala é uma consulta que o RLS só libera a quem
+    // está autenticado. O telão entra anônimo como qualquer um, mas não cria
+    // agente nenhum — ele observa.
+    await sessaoAnonima()
+    const { data } = await sb
+      .from('salas')
+      .select('id')
+      .eq('codigo', codigo.trim().toUpperCase())
+      .maybeSingle()
+    if (!data) return null
+    salaId = data.id
+    guardarSalaId(data.id)
+    acompanhar(data.id)
+    return montar(data.id)
+  },
+
   async identidade() {
     return (await sb.auth.getUser()).data.user?.id ?? ''
   },

@@ -152,6 +152,7 @@ type Loja = Partida & {
   defina: (t: Desafio[], api: { base: string; token: string }) => Promise<void>
   entre: (codigo: string, nick: string, avatar: string) => Promise<boolean>
   retome: (codigoPedido?: string) => Promise<void>
+  espelhe: (codigo: string) => Promise<void>
   sele: (codigo: string, segundos: number) => Promise<void>
   julgue: (desafioKey: string, v: Veredito[]) => Promise<void>
   avance: () => Promise<void>
@@ -195,6 +196,12 @@ export const usePartida = create<Loja>((set, get) => ({
     const p = await t.retomar(codigoPedido)
     if (p) set({ ...p, euId: await t.identidade() })
     else set({ ...VAZIA, euId: null })
+  },
+
+  espelhe: async (codigo) => {
+    const t = get().transporte
+    const p = (await t.retomar(codigo)) ?? (await t.espelhar(codigo))
+    if (p) set({ ...p, euId: null })
   },
 
   sele: async (codigo, segundos) => {

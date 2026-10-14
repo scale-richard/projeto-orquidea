@@ -118,6 +118,11 @@ export const transporteLocal: Transporte = {
     gravar(() => ({ ...VAZIA }))
   },
 
+  // Sem servidor só existe uma sala, e ela está neste navegador.
+  async espelhar(codigo) {
+    return this.retomar(codigo)
+  },
+
   async identidade() {
     return meuId()
   },

@@ -31,6 +31,14 @@ export type Transporte = {
   retomar: (codigoPedido?: string) => Promise<Partida | null>
 
   /**
+   * Telão: acompanha uma sala pelo código, sem entrar nela como agente.
+   *
+   * É o que permite projetar de outra máquina. Sem isso o telão só existia no
+   * navegador de quem conduz, porque dependia da sala guardada ali.
+   */
+  espelhar: (codigo: string) => Promise<Partida | null>
+
+  /**
    * Host: avança a máquina de fases.
    *
    * `revelar` é a ocorrência que passa a valer agora. A sala nasce com as seis
