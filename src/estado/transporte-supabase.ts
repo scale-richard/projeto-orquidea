@@ -1,4 +1,4 @@
-import { sb, entrarComoAgente } from '../supabase'
+import { sb, sessaoAnonima } from '../supabase'
 import type { Transporte, Veredito } from './transporte'
 import { VAZIA, codigoNovo, type Partida, type Ocorrencia, type Marca } from './partida'
 
@@ -111,12 +111,23 @@ let pendente: ReturnType<typeof setTimeout> | null = null
  * custo de reler é irrelevante e o estado nunca diverge. A espera de 120 ms
  * junta a rajada de selagens do fim do tempo numa leitura só.
  */
+/**
+ * A espera de 120 ms só junta eventos próximos; dois eventos mais afastados
+ * disparam duas leituras que correm ao mesmo tempo, e nada garante que
+ * terminem na ordem em que começaram. Sem o selo abaixo, a leitura mais velha
+ * chegando depois reescreve a tela com um estado anterior — foi assim que um
+ * aluno ficou com a ocorrência aberta e o cronômetro em 00:00, porque recebeu
+ * de volta a sala de antes da liberação.
+ */
+let selo = 0
+
 function avisar() {
   if (!salaId) return
   if (pendente) clearTimeout(pendente)
   pendente = setTimeout(async () => {
+    const meu = ++selo
     const p = salaId ? await montar(salaId) : null
-    if (p) ouvintes.forEach((ao) => ao(p))
+    if (p && meu === selo) ouvintes.forEach((ao) => ao(p))
   }, 120)
 }
 
@@ -134,8 +145,11 @@ export const transporteSupabase: Transporte = {
   nome: 'supabase',
 
   async abrirSala(vitrine, api) {
+    // Quem conduz também entra anônimo. O uid desta sessão vira `host_id`, e é
+    // só ele que autoriza avançar fase e lançar pontos nesta sala.
+    await sessaoAnonima()
     const u = (await sb.auth.getUser()).data.user
-    if (!u) throw new Error('entre como host antes de abrir a sala')
+    if (!u) throw new Error('não consegui abrir sessão para conduzir')
 
     // Código curto e legível de longe: o aluno vai digitá-lo olhando o telão.
     // `codigo` é unique, então em colisão o banco recusa e a gente tenta outro.
@@ -164,7 +178,7 @@ export const transporteSupabase: Transporte = {
   },
 
   async entrarNaSala(codigo, nick, avatar) {
-    await entrarComoAgente(nick)
+    await sessaoAnonima(nick)
     const u = (await sb.auth.getUser()).data.user
     if (!u) return null
 

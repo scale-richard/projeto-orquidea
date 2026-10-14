@@ -19,26 +19,21 @@ export const sb = createClient(url ?? 'http://demo.invalido', key ?? 'demo', {
 })
 
 /**
- * Aluno entra sem e-mail: sessão anônima de verdade, com JWT.
- * É isso que deixa o RLS checar `auth.uid()` em vez de confiar num token no corpo da RPC.
+ * Sessão anônima: ninguém digita e-mail, nem o aluno nem quem conduz.
+ *
+ * Ela não existe para "logar" — existe para dar a cada aba um `auth.uid()`
+ * próprio, que é o que o RLS usa para separar um agente do outro. Sem isso o
+ * banco teria de acreditar num id mandado pelo cliente, e a aba do lado
+ * viraria cola.
+ *
+ * Para quem conduz, o mesmo uid é o que marca a posse da sala: só quem a criou
+ * avança fase e lança pontos. A consequência a saber é que a condução vive
+ * nesta sessão — limpar os dados do navegador no meio da aula custa a sala.
  */
-export async function entrarComoAgente(nick: string): Promise<Session> {
+export async function sessaoAnonima(nick?: string): Promise<Session> {
   const atual = (await sb.auth.getSession()).data.session
   const sessao = atual ?? (await sb.auth.signInAnonymously()).data.session
   if (!sessao) throw new Error('não consegui abrir sessão anônima')
-  await sb.auth.updateUser({ data: { nick } })
+  if (nick) await sb.auth.updateUser({ data: { nick } })
   return sessao
-}
-
-/** Host usa e-mail de verdade: a tabela `hosts` é quem autoriza liberar ocorrência. */
-export async function entrarComoHost(email: string) {
-  return sb.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: `${location.origin}/host` },
-  })
-}
-
-export async function souHost(): Promise<boolean> {
-  const { data } = await sb.from('hosts').select('id').limit(1)
-  return (data?.length ?? 0) > 0
 }

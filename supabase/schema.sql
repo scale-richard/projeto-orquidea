@@ -10,13 +10,6 @@
 
 -- ───────────────────────────── tabelas ─────────────────────────────
 
--- Quem pode ser host. Linha criada à mão pelo dono do projeto, uma vez.
-create table if not exists public.hosts (
-  id         uuid primary key references auth.users on delete cascade,
-  email      text not null,
-  criado_em  timestamptz not null default now()
-);
-
 create table if not exists public.salas (
   id            uuid primary key default gen_random_uuid(),
   codigo        text not null unique,
@@ -79,25 +72,23 @@ $$;
 
 -- ───────────────────────────── RLS ─────────────────────────────
 
-alter table public.hosts   enable row level security;
 alter table public.salas   enable row level security;
 alter table public.agentes enable row level security;
 alter table public.envios  enable row level security;
-
-drop policy if exists hosts_leem_a_si on public.hosts;
-create policy hosts_leem_a_si on public.hosts
-  for select using (id = auth.uid());
 
 -- Qualquer autenticado enxerga a sala (precisa, para entrar pelo código).
 drop policy if exists salas_visiveis on public.salas;
 create policy salas_visiveis on public.salas
   for select using (auth.uid() is not null);
 
+-- Abrir sala não exige credencial: quem conduz entra anônimo, como o aluno.
+-- O que protege a condução é `host_id = auth.uid()` na política de update —
+-- quem criou a sala é o único que avança fase e lança pontos nela. Um aluno que
+-- abrisse /host criaria uma sala própria e vazia, sem tocar na do professor, e
+-- sem o dossiê, que nunca sai do navegador de quem conduz.
 drop policy if exists salas_host_cria on public.salas;
 create policy salas_host_cria on public.salas
-  for insert with check (
-    host_id = auth.uid() and exists (select 1 from hosts where id = auth.uid())
-  );
+  for insert with check (host_id = auth.uid());
 
 -- Só o host muda a fase e libera ocorrência. Era isto que a v1 não conseguia garantir.
 drop policy if exists salas_host_conduz on public.salas;
@@ -188,38 +179,3 @@ end $$;
 alter table public.salas   replica identity full;
 alter table public.agentes replica identity full;
 alter table public.envios  replica identity full;
-
--- ─────────────────────────── quem pode conduzir ───────────────────────────
---
--- Virar host por `insert ... select from auth.users` só funciona DEPOIS do
--- primeiro acesso: rodado antes, não acha ninguém, insere zero linhas e não
--- reclama — e o erro só aparece na hora de abrir a sala, diante da turma.
---
--- A lista abaixo tira a ordem da jogada: quem entrar com um e-mail dela vira
--- host na criação do usuário, tenha entrado antes ou depois de ser cadastrado.
-create table if not exists public.hosts_autorizados (
-  email text primary key
-);
-
-insert into public.hosts_autorizados (email)
-values ('richardprogs@gmail.com')
-on conflict (email) do nothing;
-
-alter table public.hosts_autorizados enable row level security;
--- Nenhuma política: a lista não é legível pela API, só pelo gatilho.
-
-create or replace function public.promove_host()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  if new.email is not null
-     and exists (select 1 from hosts_autorizados where email = lower(new.email)) then
-    insert into public.hosts (id, email) values (new.id, new.email)
-    on conflict (id) do nothing;
-  end if;
-  return new;
-end $$;
-
-drop trigger if exists ao_criar_usuario_promove_host on auth.users;
-create trigger ao_criar_usuario_promove_host
-  after insert on auth.users
-  for each row execute function public.promove_host();

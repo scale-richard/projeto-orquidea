@@ -20,6 +20,7 @@ export default function Jogador() {
   const [nick, setNick] = useState('')
   const [recusa, setRecusa] = useState('')
   const [entrando, setEntrando] = useState(false)
+  const veioPeloLink = Boolean(sala) && new URLSearchParams(location.search).has('sala')
   const [avatar, setAvatar] = useState(AVATARES[0]!)
   const [codigo, setCodigo] = useState('')
   const [exemplos, setExemplos] = useState<ResultadoExemplo[]>([])
@@ -49,15 +50,20 @@ export default function Jogador() {
 
   // relógio do aluno: alimenta o número e a areia da ampulheta
   useEffect(() => {
-    const t = setInterval(() => {
+    const tique = () => {
       const a = usePartida.getState()
       const total = (a.vitrine[a.indice]?.time_min ?? 1) * 60_000
       const falta = a.terminaEm ? Math.max(0, a.terminaEm - Date.now()) : 0
       setRelogio(Math.ceil(falta / 1000))
       ampulheta.current?.tempo(a.fase === 'ocorrencia' ? falta / total : 1)
-    }, 500)
+    }
+    // Um tique imediato: esperando o primeiro intervalo, a ocorrência abria
+    // marcando 00:00 por meio segundo — o pior número possível de piscar na
+    // tela de quem acabou de receber o enunciado.
+    tique()
+    const t = setInterval(tique, 500)
     return () => clearInterval(t)
-  }, [])
+  }, [p.terminaEm, p.indice])
 
   // o dossiê 3D e a ampulheta só existem enquanto a ocorrência está aberta
   useEffect(() => {
@@ -116,18 +122,26 @@ export default function Jogador() {
           <h1>Identifique-se, agente</h1>
           <p className="muted">Ordo Realitas · célula gc-26</p>
 
-          <label htmlFor="sala">Código da operação</label>
-          <input
-            id="sala"
-            className="code-in"
-            type="text"
-            value={sala}
-            onChange={(e) => setSala(e.target.value.toUpperCase().slice(0, 4))}
-            maxLength={4}
-            autoCapitalize="characters"
-            autoComplete="off"
-            autoFocus={!sala}
-          />
+          {/* Quem chega pelo link da turma já traz o código: pedir de novo só
+              dá chance de errar. Quem abre a raiz na mão ainda vê o campo. */}
+          {veioPeloLink ? (
+            <p className="lbl" style={{ color: 'var(--gold)' }}>Operação {sala}</p>
+          ) : (
+            <>
+              <label htmlFor="sala">Código da operação</label>
+              <input
+                id="sala"
+                className="code-in"
+                type="text"
+                value={sala}
+                onChange={(e) => setSala(e.target.value.toUpperCase().slice(0, 4))}
+                maxLength={4}
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoFocus
+              />
+            </>
+          )}
 
           <label htmlFor="nick">Nome de campo</label>
           <input
@@ -136,7 +150,7 @@ export default function Jogador() {
             value={nick}
             onChange={(e) => setNick(e.target.value)}
             maxLength={24}
-            autoFocus={!!sala}
+            autoFocus={veioPeloLink}
           />
 
           <label>Marca</label>

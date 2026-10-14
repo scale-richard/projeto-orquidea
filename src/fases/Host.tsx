@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerBanco, trilha as sóTrilha } from '../dados/banco'
 import { usePartida, ouvirPartida, ROTULO_FASE, pontuar, ranking, transporteEscolhido } from '../estado/partida'
 import { Logo, PilulaNivel, PilulaElemento } from '../componentes/ui'
-import { sb, entrarComoHost } from '../supabase'
 import { runner } from '../runner'
 import type { Spec } from '../runner/tipos'
 
@@ -21,6 +20,7 @@ export default function Host() {
   const { defina, avance, reinicie, julgue, trilha, api } = usePartida()
   const [erro, setErro] = useState('')
   const [julgando, setJulgando] = useState('')
+  const [copiado, setCopiado] = useState(false)
   const emCurso = useRef(false)
   const montado = useRef(true)
   // O StrictMode desmonta e remonta: sem reerguer a flag aqui, ela ficava
@@ -35,25 +35,6 @@ export default function Host() {
   useEffect(ouvirPartida, [])
   useEffect(() => {
     void usePartida.getState().retome()
-  }, [])
-
-  /**
-   * Sessão do host. Online, abrir sala é uma escrita que o RLS só autoriza para
-   * quem está na tabela `hosts` — então a tela precisa saber se há sessão antes
-   * de oferecer o dossiê, senão o host carregaria tudo para esbarrar num erro
-   * de permissão no primeiro clique. No transporte local não há login nenhum.
-   */
-  const [sessao, setSessao] = useState<'carregando' | 'fora' | 'dentro'>(
-    NO_AR ? 'carregando' : 'dentro',
-  )
-  const [email, setEmail] = useState('')
-  const [enviado, setEnviado] = useState(false)
-
-  useEffect(() => {
-    if (!NO_AR) return
-    void sb.auth.getSession().then(({ data }) => setSessao(data.session ? 'dentro' : 'fora'))
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSessao(s ? 'dentro' : 'fora'))
-    return () => data.subscription.unsubscribe()
   }, [])
 
   const carregar = useCallback(
@@ -179,9 +160,30 @@ export default function Host() {
           <Logo />
           <span className="room-code">{p.codigo || '----'}</span>
           {p.codigo && (
-            <a className="btn soft sm" href={`/telao/${p.codigo}`} target="_blank" rel="noopener">
-              Abrir telão
-            </a>
+            <>
+              <a className="btn soft sm" href={`/telao/${p.codigo}`} target="_blank" rel="noopener">
+                Abrir telão
+              </a>
+              {/* O link já leva o código: quem clicar cai na identificação com o
+                  campo preenchido, e só escolhe nick e marca. */}
+              <button
+                className="btn soft sm"
+                onClick={async () => {
+                  const link = `${location.origin}/?sala=${p.codigo}`
+                  try {
+                    await navigator.clipboard.writeText(link)
+                    setCopiado(true)
+                    setTimeout(() => setCopiado(false), 2500)
+                  } catch {
+                    // Sem permissão de área de transferência, mostrar o link
+                    // ainda resolve: dá para selecionar e copiar na mão.
+                    setErro(link)
+                  }
+                }}
+              >
+                {copiado ? 'Link copiado' : 'Copiar link da turma'}
+              </button>
+            </>
           )}
         </div>
         <div className="row">
@@ -198,44 +200,7 @@ export default function Host() {
 
       {erro && <p className="err" style={{ padding: '12px 22px' }}>{erro}</p>}
 
-      {sessao === 'carregando' ? (
-        <div className="hero">
-          <div><p className="muted">Conferindo a credencial…</p></div>
-        </div>
-      ) : sessao === 'fora' ? (
-        <div className="hero">
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault()
-              const { error } = await entrarComoHost(email.trim())
-              if (error) setErro(error.message)
-              else setEnviado(true)
-            }}
-          >
-            <h2>Credencial da Ordem</h2>
-            <p className="muted">
-              Conduzir a operação exige sessão: é ela que autoriza liberar ocorrência e lançar
-              pontos. O link chega no seu e-mail.
-            </p>
-            {enviado ? (
-              <p className="lbl" style={{ color: 'var(--gold)' }}>
-                Link enviado para {email}. Abra no mesmo navegador.
-              </p>
-            ) : (
-              <p className="row">
-                <input
-                  type="email"
-                  required
-                  placeholder="seu e-mail"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-                <button className="btn" type="submit">Receber o link</button>
-              </p>
-            )}
-          </form>
-        </div>
-      ) : !trilha.length ? (
+      {!trilha.length ? (
         <div className="hero">
           <div>
             <h2>Carregue o dossiê</h2>
