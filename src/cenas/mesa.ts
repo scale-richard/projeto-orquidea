@@ -46,28 +46,42 @@ function criarDossie3D(el) {
   for (let i = 4; i >= 1; i--) {
     const folha = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: i === 1 ? 0xD4C4A4 : (i === 2 ? 0xB8A888 : 0x8E8068) }));
-    folha.position.set(.018 * i, -.016 * i, -.02 * i);
+    // A posição é recalculada em medir(): o papel é esticado em Y conforme a
+    // caixa, e um deslocamento fixo fazia a pilha sair torta nas janelas altas.
+    folha.userData.camada = i;
+    folha.position.z = -.02 * i;
     grupo.add(folha);
   }
   const papel = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
   grupo.add(papel);
-  grupo.rotation.set(.08, -.19, .015);
+  // Inclinação contida. O exagero anterior somava giro do grupo e desvio da
+  // câmera, e o resultado deformava o texto — num documento que o agente
+  // precisa LER, isso custa mais do que a profundidade rende.
+  grupo.rotation.set(.045, -.10, .008);
   gl.setPixelRatio(1);
   gl.domElement.style.cssText = 'width:100%;height:100%;display:block;image-rendering:pixelated';
   el.appendChild(gl.domElement);
 
   let alturaUsada = 800, rolagem = 0, vivo = true;
-  let girY = -.19, girX = .08, alvoY = -.19, alvoX = .08, frontal = false, arrastando = false, ultimoArrasto = 0;
+  let girY = -.10, girX = .045, alvoY = -.10, alvoX = .045, frontal = false, arrastando = false, ultimoArrasto = 0;
 
   function medir() {
     const L = el.clientWidth || 480, A = el.clientHeight || 640;
     gl.setSize(Math.max(240, Math.floor(L)), Math.max(280, Math.floor(A)), false);
     const aspJanela = A / L;
-    grupo.children.forEach(o => o.scale.set(1, aspJanela, 1));
-    sombra.scale.set(1.08, aspJanela * 1.06, 1);
+    grupo.children.forEach(o => {
+      o.scale.set(1, aspJanela, 1);
+      // Cada folha recua para a direita e para baixo em proporção ao tamanho do
+      // papel, e não por um valor fixo: assim a pilha fica reta em qualquer
+      // formato de janela.
+      const c = o.userData.camada;
+      if (c) o.position.set(.013 * c, -.013 * c * aspJanela, -.02 * c);
+    });
+    sombra.position.set(.08, -.09 * aspJanela, -.16);
+    sombra.scale.set(1.06, aspJanela * 1.04, 1);
     cam.aspect = L / A;
     const desvio = frontal ? 0 : 1;
-    cam.position.set(.42 * desvio, .18 * desvio, (aspJanela / 2) / Math.tan(13 * Math.PI / 180) * (frontal ? 1.04 : 1.14));
+    cam.position.set(.20 * desvio, .09 * desvio, (aspJanela / 2) / Math.tan(13 * Math.PI / 180) * (frontal ? 1.04 : 1.08));
     cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
     const aspLona = alturaUsada / LARG;
     const visivel = Math.min(1, aspJanela / aspLona);
