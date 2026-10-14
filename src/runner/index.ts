@@ -1,7 +1,10 @@
 import type { Spec, Veredito, Exemplos, Aviso } from './tipos'
 
 const FALHA_LOAD =
-  'Não foi possível carregar o Python neste navegador. Confira a internet (a rede pode bloquear cdn.jsdelivr.net) e tente de novo.'
+  'Não foi possível carregar o Python neste navegador, nem do nosso servidor nem do CDN. Confira a conexão e clique em testar outra vez.'
+
+/** Morte do worker, que é diferente de carregamento que não deu: esta é rápida. */
+const MORREU = 'worker morreu'
 
 type Pendente = { id: number; res: (v: unknown) => void; t: ReturnType<typeof setTimeout> }
 
@@ -15,6 +18,15 @@ class Runner {
   private pend: Pendente | null = null
   private fila: Promise<unknown> = Promise.resolve()
   pronto = false
+
+  /**
+   * Quem quer narrar o carregamento para o agente.
+   *
+   * São doze megabytes de Python: na primeira vez isso demora, e já demorou
+   * numa rede boa. A tela precisa dizer em que passo está, senão o silêncio
+   * passa por travamento e o agente clica dez vezes.
+   */
+  aoBootar: ((msg: string) => void) | null = null
 
   private reset() {
     try {
@@ -31,13 +43,16 @@ class Runner {
     if (this.boot_) return this.boot_
     const w = (this.w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }))
     this.boot_ = new Promise<void>((res, rej) => {
-      const limite = setTimeout(() => rej(new Error('timeout')), 90_000)
+      // Folga para as três tentativas do worker (60s cada) mais a rede.
+      const limite = setTimeout(() => rej(new Error('timeout')), 200_000)
       w.addEventListener('message', (e: MessageEvent<Aviso>) => {
         const m = e.data
         if (m.type === 'ready') {
           clearTimeout(limite)
           this.pronto = true
           res()
+        } else if (m.type === 'boot') {
+          this.aoBootar?.(m.msg)
         } else if (m.type === 'fail') {
           clearTimeout(limite)
           rej(new Error(m.msg))
@@ -48,9 +63,12 @@ class Runner {
           p.res(m.data)
         }
       })
+      // O worker inteiro pode morrer: quando o WebAssembly aborta, não há
+      // exceção para pegar lá dentro. É falha de instância, não de rede, e
+      // uma instância nova costuma subir — quem tenta de novo é o `run`.
       w.addEventListener('error', (err) => {
         clearTimeout(limite)
-        rej(err)
+        rej(new Error(`${MORREU}: ${err.message ?? ''}`))
       })
     }).catch((err) => {
       if (this.w === w) this.reset()
@@ -63,8 +81,16 @@ class Runner {
     const job = async (): Promise<T> => {
       try {
         await this.boot()
-      } catch {
-        return aoFalhar
+      } catch (err) {
+        // Worker morto: uma instância nova, uma vez. Carregamento esgotado já
+        // tentou três vezes lá dentro — insistir aqui só aumentaria a espera.
+        if (!String(err).includes(MORREU)) return aoFalhar
+        this.reset()
+        try {
+          await this.boot()
+        } catch {
+          return aoFalhar
+        }
       }
       return new Promise<T>((res) => {
         const id = Math.random()

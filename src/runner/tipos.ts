@@ -42,4 +42,6 @@ export type Pedido =
 export type Aviso =
   | { type: 'ready' }
   | { type: 'fail'; msg: string }
+  /** Em que pé está o carregamento do Python — o que o agente lê na tela. */
+  | { type: 'boot'; msg: string }
   | { type: 'result'; id: number; data: unknown }

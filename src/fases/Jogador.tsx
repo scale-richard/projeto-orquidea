@@ -68,6 +68,18 @@ export default function Jogador() {
 
   const oc = p.vitrine[p.indice]
   const eu = p.agentes.find((a) => a.id === euId)
+
+  /**
+   * Baixa o Python assim que o agente se identifica, ainda no saguão.
+   *
+   * São doze megabytes. Buscá-los no primeiro clique em "testar evidências"
+   * gastava meio minuto do tempo da ocorrência, com o cronômetro correndo e a
+   * tela parada. No saguão ninguém está sendo cronometrado, e quando a
+   * ocorrência abre o interpretador já está de pé.
+   */
+  useEffect(() => {
+    if (eu) void runner.boot().catch(() => {})
+  }, [!!eu])
   const meuEnvio = p.envios.find((e) => e.agenteId === euId && e.key === oc?.key)
   const emCampo = p.fase === 'ocorrencia' && !!oc && !!eu && !meuEnvio
 
@@ -364,7 +376,11 @@ export default function Jogador() {
   async function testar() {
     if (!p.api || !oc) return
     setEstado(runner.pronto ? 'Rodando as evidências…' : 'Carregando o Python no seu navegador (só na primeira vez)…')
+    // Enquanto o Python não sobe, quem fala é o worker: ele sabe se está na
+    // primeira tentativa, na segunda ou já buscando por outro caminho.
+    runner.aoBootar = (msg) => setEstado(msg)
     const r = await runner.exemplos(codigo, oc.examples, p.api.base, p.api.token)
+    runner.aoBootar = null
     setExemplos(r.results)
     // O aviso conta o que foi ajustado para o código compilar. Sem ele o
     // agente não entende por que o arquivo dele "passou a funcionar sozinho",

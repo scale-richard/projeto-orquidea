@@ -12,23 +12,69 @@ import type { Pedido, Aviso } from './tipos'
  */
 const PYODIDE = new URL('/pyodide/pyodide.mjs', self.location.origin).href
 
+/**
+ * O CDN público, agora como segunda opção e não como a primeira.
+ *
+ * Ele volta à mesa porque as duas formas de falhar são opostas: a rede do
+ * evento pode bloquear o jsdelivr, e a nossa borda pode devolver 502 num
+ * arquivo frio. Nenhuma das duas acontece nas duas ao mesmo tempo, então
+ * tentar as duas é estritamente melhor que escolher uma e torcer.
+ */
+const CDN = 'https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.mjs'
+
 type Py = { runPython: (c: string) => string; globals: { set: (k: string, v: unknown) => void } }
 
 const avisar = (m: Aviso) => self.postMessage(m)
 
-const pronto: Promise<Py | null> = (async () => {
-  try {
-    const { loadPyodide } = (await import(/* @vite-ignore */ PYODIDE)) as {
-      loadPyodide: (o?: { indexURL?: string }) => Promise<Py>
-    }
-    const py = await loadPyodide({ indexURL: PYODIDE.replace('pyodide.mjs', '') })
-    py.runPython(engineFonte)
-    avisar({ type: 'ready' })
-    return py
-  } catch (err) {
-    avisar({ type: 'fail', msg: String(err) })
-    return null
+/**
+ * Uma tentativa de subir o Python, de uma fonte, com prazo.
+ *
+ * O prazo existe porque a falha que vimos em produção não é uma exceção: um
+ * dos arquivos vem 502, a biblioteca padrão não instala e o runtime aborta
+ * sem nunca resolver a promessa. Sem prazo, o agente fica olhando para uma
+ * tela que não vai mudar mais.
+ *
+ * A consulta no fim da URL é o que garante uma instância nova a cada
+ * tentativa: `import()` guarda módulo por URL, e reaproveitar o módulo de um
+ * runtime que abortou é tentar a mesma falha de novo.
+ */
+async function tentar(fonte: string, selo: number, prazoMs: number): Promise<Py> {
+  const mod = (await import(/* @vite-ignore */ (selo ? `${fonte}?t=${selo}` : fonte))) as {
+    loadPyodide: (o?: { indexURL?: string }) => Promise<Py>
   }
+  let estourou: ReturnType<typeof setTimeout>
+  const py = await Promise.race([
+    mod.loadPyodide({ indexURL: fonte.replace('pyodide.mjs', '') }),
+    new Promise<never>((_, rej) => {
+      estourou = setTimeout(() => rej(new Error('o Python não terminou de carregar')), prazoMs)
+    }),
+  ]).finally(() => clearTimeout(estourou!))
+  py.runPython(engineFonte)
+  return py
+}
+
+// Nosso domínio duas vezes — a borda esquenta na segunda — e o CDN por último.
+const FONTES: [string, string][] = [
+  [PYODIDE, 'Carregando o Python no seu navegador (só na primeira vez)…'],
+  [PYODIDE, 'O Python não veio de primeira. Tentando outra vez…'],
+  [CDN, 'Ainda não. Buscando o Python por outro caminho…'],
+]
+
+const pronto: Promise<Py | null> = (async () => {
+  let ultimo = 'não deu'
+  for (let i = 0; i < FONTES.length; i++) {
+    const [fonte, recado] = FONTES[i]!
+    avisar({ type: 'boot', msg: recado })
+    try {
+      const py = await tentar(fonte, i, 60_000)
+      avisar({ type: 'ready' })
+      return py
+    } catch (err) {
+      ultimo = String(err)
+    }
+  }
+  avisar({ type: 'fail', msg: ultimo })
+  return null
 })()
 
 self.onmessage = async (e: MessageEvent<Pedido>) => {
