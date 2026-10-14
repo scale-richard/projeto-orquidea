@@ -133,25 +133,29 @@ let pendente: ReturnType<typeof setTimeout> | null = null
  * de volta a sala de antes da liberação.
  */
 let selo = 0
+let pendenteDesde = 0
+
+/** Espera curta entre eventos próximos, e um teto para não adiar sem fim. */
+const ESPERA = 120
+const TETO = 600
 
 function avisar() {
   if (!salaId) return
+  const agora = Date.now()
+  if (!pendenteDesde) pendenteDesde = agora
   if (pendente) clearTimeout(pendente)
+
+  // Numa rajada — cinquenta agentes selando nos últimos segundos — os eventos
+  // chegam encavalados. Adiar a cada novo evento junta a rajada inteira numa
+  // leitura só; o teto garante que a tela não fique esperando a rajada acabar.
+  const espera = agora - pendenteDesde >= TETO ? 0 : ESPERA
+
   pendente = setTimeout(async () => {
+    pendenteDesde = 0
     const meu = ++selo
     const p = salaId ? await montar(salaId) : null
-    if (meu !== selo) return
-    if (p) {
-      ouvintes.forEach((ao) => ao(p))
-      return
-    }
-    // A sala sumiu debaixo de quem estava dentro: o host abriu outra operação e
-    // esta foi encerrada. Sem avisar, o aluno fica congelado na última tela que
-    // viu, achando que o jogo travou. Devolvido ao estado vazio, ele cai na
-    // identificação e pode entrar na operação nova.
-    esquecerSala()
-    ouvintes.forEach((ao) => ao({ ...VAZIA }))
-  }, 120)
+    if (p && meu === selo) ouvintes.forEach((ao) => ao(p))
+  }, espera)
 }
 
 function acompanhar(id: string) {

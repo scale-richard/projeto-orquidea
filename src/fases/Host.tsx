@@ -57,6 +57,8 @@ export default function Host() {
   const [julgando, setJulgando] = useState('')
   const [confirmando, setConfirmando] = useState(false)
   const emCurso = useRef(false)
+  // Vereditos já apurados e ainda não publicados, por ocorrência e agente.
+  const apurados = useRef(new Map<string, { agenteId: string; aprovado: boolean; parecer: string; pontos: number }>())
   const montado = useRef(true)
   // O StrictMode desmonta e remonta: sem reerguer a flag aqui, ela ficava
   // falsa para sempre e a tela parava de mostrar o andamento do julgamento.
@@ -143,13 +145,23 @@ export default function Host() {
    * enquanto a primeira já tinha sido cancelada — ninguém julgava. A escrita
    * também não é abortada no cleanup: ela é idempotente e o resultado vale
    * mesmo se o componente re-renderizou no meio.
+   *
+   * Julga durante a ocorrência, não só no fim: quem selou aos dois minutos é
+   * avaliado enquanto o resto da turma ainda trabalha, e quando o cronômetro
+   * zera sobram poucos. Com cinquenta agentes, é a diferença entre a apuração
+   * ser um instante e ser uma pausa na aula.
    */
   useEffect(() => {
-    if (p.fase !== 'parecer' || !api || emCurso.current) return
+    if ((p.fase !== 'parecer' && p.fase !== 'ocorrencia') || !api || emCurso.current) return
     const d = trilha[p.indice]
     if (!d) return
-    const pendentes = p.envios.filter((e) => e.key === d.key && e.aprovado === null)
-    if (!pendentes.length) return
+
+    const prontos = apurados.current
+    const pendentes = p.envios.filter(
+      (e) => e.key === d.key && e.aprovado === null && !prontos.has(`${d.key}|${e.agenteId}`),
+    )
+    const faltaPublicar = p.fase === 'parecer' && p.envios.some((e) => e.key === d.key && e.aprovado === null)
+    if (!pendentes.length && !faltaPublicar) return
 
     emCurso.current = true
     const spec: Spec = {
@@ -166,19 +178,27 @@ export default function Host() {
 
     ;(async () => {
       try {
-        const vereditos = []
         for (let i = 0; i < pendentes.length; i++) {
           const env = pendentes[i]!
-          if (montado.current) setJulgando(`julgando ${i + 1}/${pendentes.length}`)
+          if (montado.current) setJulgando(`apurando ${i + 1}/${pendentes.length}`)
           const v = await runner.validar(env.codigo, spec)
-          vereditos.push({
+          prontos.set(`${d.key}|${env.agenteId}`, {
             agenteId: env.agenteId,
             aprovado: v.ok,
             parecer: v.feedback,
             pontos: v.ok ? pontuar(d.level, env.segundos, limiteS) : 0,
           })
         }
-        await julgue(d.key, vereditos)
+
+        // Publica só no parecer. Apurado durante a ocorrência, o veredito
+        // chegaria ao agente antes da hora e o pódio subiria no telão no meio
+        // do tempo — a virada que faz a dinâmica funcionar iria junto.
+        if (p.fase === 'parecer') {
+          const desta = [...prontos.entries()]
+            .filter(([k]) => k.startsWith(`${d.key}|`))
+            .map(([, v]) => v)
+          if (desta.length) await julgue(d.key, desta)
+        }
       } catch (e) {
         if (montado.current) setErro('falha ao julgar: ' + String(e))
       } finally {
