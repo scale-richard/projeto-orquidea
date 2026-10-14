@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import Abertura, { aberturaJaVista } from '../componentes/Abertura'
 import Editor from '../componentes/Editor'
-import { Logo, PilulaNivel, PilulaElemento, PATENTE, Texto } from '../componentes/ui'
+import { Logo, PilulaNivel, PilulaElemento, PATENTE, Texto, BotaoSom } from '../componentes/ui'
 import { useSala3D } from '../cenas/useSala3D'
 import { abrirDossie3D, abrirAmpulheta, type Dossie3D, type Ampulheta } from '../cenas/mesa'
+import Briefing from '../componentes/Briefing'
+import {
+  ligar as ligarSom, ambienteLigar, ambienteDesligar, ambienteTensao,
+  somSelo, somAprovado, somReprovado, somAbertura, definirPadrao,
+} from '../som'
 import { usePartida, ouvirPartida, ranking, AVATARES } from '../estado/partida'
 import { runner } from '../runner'
 import type { ResultadoExemplo } from '../runner/tipos'
@@ -29,6 +34,9 @@ export default function Jogador() {
   const [nick, setNick] = useState('')
   const [recusa, setRecusa] = useState('')
   const [entrando, setEntrando] = useState(false)
+  // Briefing só no primeiro acesso desta aba: quem recarrega no meio da aula
+  // não quer ler a abertura de novo com o tempo correndo.
+  const [briefing, setBriefing] = useState(false)
   const veioPeloLink = Boolean(sala) && new URLSearchParams(location.search).has('sala')
   const [avatar, setAvatar] = useState(AVATARES[0]!)
   const [codigo, setCodigo] = useState('')
@@ -40,6 +48,8 @@ export default function Jogador() {
   const caixaAmpulheta = useRef<HTMLDivElement>(null)
   const dossie = useRef<Dossie3D | null>(null)
   const ampulheta = useRef<Ampulheta | null>(null)
+
+  useEffect(() => definirPadrao(true), [])
 
   useEffect(ouvirPartida, [])
 
@@ -83,6 +93,34 @@ export default function Jogador() {
     return () => clearInterval(t)
   }, [p.terminaEm, p.indice])
 
+  // O ambiente existe enquanto a ocorrência está aberta, e aperta conforme o
+  // tempo some. Fora dela, silêncio: o parecer e o quadro têm os próprios sons.
+  useEffect(() => {
+    if (p.fase !== 'ocorrencia') {
+      ambienteDesligar()
+      return
+    }
+    somAbertura()
+    ambienteLigar()
+    return () => ambienteDesligar()
+  }, [p.fase, p.indice])
+
+  useEffect(() => {
+    const total = (p.vitrine[p.indice]?.time_min ?? 1) * 60
+    if (p.fase === 'ocorrencia' && total) ambienteTensao(1 - relogio / total)
+  }, [relogio, p.fase, p.indice, p.vitrine])
+
+  // o veredito do agente: um som para cada desfecho, uma vez só
+  const vistoRef = useRef('')
+  useEffect(() => {
+    if (!meuEnvio || meuEnvio.aprovado === null) return
+    const marca = `${meuEnvio.key}|${meuEnvio.aprovado}`
+    if (vistoRef.current === marca) return
+    vistoRef.current = marca
+    if (meuEnvio.aprovado) somAprovado()
+    else somReprovado()
+  }, [meuEnvio])
+
   // o dossiê 3D e a ampulheta só existem enquanto a ocorrência está aberta
   useEffect(() => {
     if (!emCampo) return
@@ -116,6 +154,20 @@ export default function Jogador() {
 
   if (abrindo) return <Abertura aoTerminar={() => setAbrindo(false)} />
 
+  // O briefing sai de cena sozinho quando a ocorrência abre: ninguém fica
+  // preso lendo a abertura com o cronômetro já correndo.
+  if (briefing && eu && p.fase === 'lobby') {
+    return (
+      <Briefing
+        nick={eu.nick}
+        avatar={eu.avatar}
+        total={p.vitrine.length}
+        primeira={p.vitrine[0]}
+        aoFechar={() => setBriefing(false)}
+      />
+    )
+  }
+
   if (!eu) {
     return (
       <div className="join">
@@ -125,10 +177,15 @@ export default function Jogador() {
             e.preventDefault()
             if (!nick.trim() || sala.trim().length < 4 || entrando) return
             setRecusa('')
+            // O navegador só libera áudio dentro de um gesto. Este clique é o
+            // único garantido antes do jogo começar, então é aqui que o som
+            // ganha permissão para existir pelo resto da sessão.
+            ligarSom()
             setEntrando(true)
             try {
               const entrou = await entre(sala, nick.trim().slice(0, 24), avatar)
-              if (!entrou) setRecusa('Não encontrei essa operação. Confira o código no telão.')
+              if (entrou) setBriefing(true)
+              else setRecusa('Não encontrei essa operação. Confira o código no telão.')
             } catch (err) {
               // Sem este catch a falha virava promessa rejeitada e o formulário
               // só não reagia — o aluno clica de novo, e de novo, sem nada na
@@ -196,6 +253,7 @@ export default function Jogador() {
       <div className="row">
         <b>{eu.avatar} {eu.nick}</b>
         <span className="pill lv-medio">{eu.pontos} pts</span>
+        <BotaoSom />
       </div>
     </header>
   )
@@ -207,9 +265,15 @@ export default function Jogador() {
     let texto = 'Aguarde a liberação da primeira ocorrência. Olhe para o telão.'
 
     if (meuEnvio && meuEnvio.aprovado === null) {
+      // Quem sela primeiro fica sem nada para olhar. O número de selados é a
+      // única coisa viva nesse intervalo, e já diz quanto falta da turma.
+      const selados = p.envios.filter((e) => e.key === oc?.key).length
       emoji = '⏳'
-      titulo = 'Arquivo em análise'
-      texto = 'A Ordem está conferindo sua correção contra os registros. Olhe para o telão.'
+      titulo = 'Arquivo selado'
+      texto =
+        selados > 1
+          ? `${selados} de ${p.agentes.length} agentes já entregaram. A Ordem dá o parecer quando o tempo fechar — acompanhe pelo telão.`
+          : 'Primeiro a entregar. A Ordem dá o parecer quando o tempo fechar — acompanhe pelo telão.'
     } else if (meuEnvio?.aprovado === true) {
       emoji = '✦'
       titulo = `Marca selada: +${meuEnvio.pontos} pts`
@@ -237,7 +301,12 @@ export default function Jogador() {
             <h2>{titulo}</h2>
             <p className="muted">{texto}</p>
             {meuEnvio?.aprovado === false && meuEnvio.parecer && (
-              <div className="feedback paper">{meuEnvio.parecer}</div>
+              <div className="feedback paper">
+                {/* O erro técnico é o que ensina e fica inteiro. O rótulo só
+                    o coloca no mundo do jogo, em vez de parecer um crash. */}
+                <span className="lbl">Laudo da Ordem</span>
+                {meuEnvio.parecer}
+              </div>
             )}
           </div>
         </div>
@@ -287,7 +356,13 @@ export default function Jogador() {
                 <button className="btn ghost" onClick={testar}>Testar evidências</button>
                 <button className="btn ghost sm" onClick={() => setCodigo(oc!.broken_code)}>Restaurar registro</button>
               </div>
-              <button className="btn" onClick={() => sele(codigo, Math.max(0, oc!.time_min * 60 - relogio))}>
+              <button
+                className="btn"
+                onClick={() => {
+                  somSelo()
+                  sele(codigo, Math.max(0, oc!.time_min * 60 - relogio))
+                }}
+              >
                 Selar correção
               </button>
             </div>

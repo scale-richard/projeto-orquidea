@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { alternarMudo, estaMudo } from '../som'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { abrirAmpulheta, type Ampulheta } from '../cenas/mesa'
 import type { Marca, Ocorrencia } from '../estado/partida'
@@ -153,3 +154,22 @@ export function Texto({ texto }: { texto: string }): ReactNode {
 
 export const PATENTE = (pts: number) =>
   pts >= 6000 ? 'Investigador Paranormal' : pts >= 2500 ? 'Agente' : 'Recruta'
+
+
+/**
+ * Botão de mudo. Fica sempre visível: som numa sala de aula é algo que quem
+ * conduz precisa poder cortar em um clique, sem procurar menu.
+ */
+export function BotaoSom() {
+  const [mudo, setMudo] = useState(estaMudo())
+  return (
+    <button
+      className="btn-som"
+      onClick={() => setMudo(alternarMudo())}
+      title={mudo ? 'Ligar o som' : 'Silenciar'}
+      aria-label={mudo ? 'Ligar o som' : 'Silenciar'}
+    >
+      {mudo ? '🔇' : '🔊'}
+    </button>
+  )
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { lerBanco, trilha as sóTrilha } from '../dados/banco'
 import { usePartida, ouvirPartida, ROTULO_FASE, pontuar, ranking, transporteEscolhido } from '../estado/partida'
-import { Logo, PilulaNivel, PilulaElemento } from '../componentes/ui'
+import { Logo, PilulaNivel, PilulaElemento, BotaoSom } from '../componentes/ui'
 import { runner } from '../runner'
 import type { Spec } from '../runner/tipos'
 
@@ -226,6 +226,7 @@ export default function Host() {
           <span className="lbl" style={{ color: NO_AR ? 'var(--gold)' : 'var(--crimson-hot)' }}>
             {NO_AR ? 'ONLINE' : 'LOCAL — SÓ ESTE NAVEGADOR'}
           </span>
+          <BotaoSom />
           <span className="lbl">{p.agentes.length} {p.agentes.length === 1 ? 'agente' : 'agentes'}</span>
           {julgando && <span className="lbl" style={{ color: 'var(--gold)' }}>{julgando}</span>}
           {/* Trocar o dossiê é o caminho para carregar um arquivo novo: a trilha

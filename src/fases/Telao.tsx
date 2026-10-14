@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ligar as ligarSom, definirPadrao, ambienteLigar, ambienteDesligar, somMarca, somAbertura } from '../som'
 import { useSala3D } from '../cenas/useSala3D'
 import { usePartida, ouvirPartida, ranking } from '../estado/partida'
 import { Logo, Selo, PilulaNivel, PilulaElemento, AmpulhetaTV, Texto } from '../componentes/ui'
@@ -9,6 +10,40 @@ export default function Telao() {
   const [restante, setRestante] = useState(0)
 
   useEffect(ouvirPartida, [])
+
+  /**
+   * O telão é projetado, não clicado: não há gesto do usuário para liberar o
+   * áudio. Qualquer tecla ou clique na sala serve, e o passador de slides do
+   * host conta — por isso escuta os dois.
+   */
+  useEffect(() => definirPadrao(false), [])
+
+  useEffect(() => {
+    const acordar = () => ligarSom()
+    addEventListener('pointerdown', acordar)
+    addEventListener('keydown', acordar)
+    return () => {
+      removeEventListener('pointerdown', acordar)
+      removeEventListener('keydown', acordar)
+    }
+  }, [])
+
+  // Uma marca acendendo é o beat da dinâmica: merece som próprio.
+  const selasRef = useRef(0)
+  useEffect(() => {
+    const acesas = p.marcas.filter((m) => m === true).length
+    if (acesas > selasRef.current) somMarca()
+    selasRef.current = acesas
+  }, [p.marcas])
+
+  useEffect(() => {
+    if (p.fase === 'ocorrencia') {
+      somAbertura()
+      ambienteLigar()
+      return () => ambienteDesligar()
+    }
+    ambienteDesligar()
+  }, [p.fase, p.indice])
   useEffect(() => {
     void usePartida.getState().retome()
   }, [])

@@ -236,3 +236,21 @@
 .chamada pre{font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--code-dim);
   background:rgba(0,0,0,.3);border-radius:3px;padding:8px 10px;margin:6px 0 0;
   max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+
+/* ── briefing de entrada ── */
+.briefing{min-height:100%;display:grid;place-items:center;padding:34px 20px}
+.briefing .folha{max-width:620px;width:100%;padding:34px 36px 30px;border-radius:3px;
+  box-shadow:0 30px 70px rgba(0,0,0,.6);outline:none}
+.briefing h1{margin:6px 0 18px;font-size:clamp(1.7rem,4vw,2.5rem)}
+.briefing h1 .marca{font-size:.85em}
+.briefing .texto{min-height:210px}
+.briefing .texto p{margin:0 0 15px;line-height:1.62;color:var(--ink);
+  animation:surge .7s ease both}
+@keyframes surge{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.briefing .btn{margin-top:6px}
+
+/* ── mudo ── */
+.btn-som{background:none;border:1px solid rgba(232,224,210,.2);border-radius:4px;
+  padding:3px 8px;cursor:pointer;font-size:14px;line-height:1.4;opacity:.65}
+.btn-som:hover{opacity:1;border-color:var(--gold)}
+.feedback .lbl{display:block;margin-bottom:8px;color:var(--crimson)}
