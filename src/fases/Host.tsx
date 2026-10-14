@@ -52,7 +52,8 @@ function Endereco({ rotulo, dica, url, acao }: { rotulo: string; dica: string; u
 
 export default function Host() {
   const p = usePartida()
-  const { defina, avance, reinicie, troqueDossie, julgue, trilha, api } = usePartida()
+  const { defina, avance, reinicie, troqueDossie, julgue, trilha, api, erroRede, tenteDeNovo } =
+    usePartida()
   const [erro, setErro] = useState('')
   const [julgando, setJulgando] = useState('')
   const [confirmando, setConfirmando] = useState(false)
@@ -234,6 +235,16 @@ export default function Host() {
         <div className="row">
           <Logo />
           <span className="room-code">{p.codigo || '----'}</span>
+          {/* Sala que não abriu precisa dizer por que, aqui, ao lado do código
+              que ficou em branco — e dar o botão em vez de pedir um F5. */}
+          {!!erroRede && !p.codigo && (
+            <span className="recado" style={{ margin: 0 }}>
+              {erroRede}{' '}
+              <button className="btn soft sm" onClick={() => void tenteDeNovo()}>
+                Tentar de novo
+              </button>
+            </span>
+          )}
         </div>
         <div className="row">
           {/* Qual transporte está conduzindo. Local e online abrem telas idênticas,

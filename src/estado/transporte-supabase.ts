@@ -178,16 +178,10 @@ export const transporteSupabase: Transporte = {
     const u = (await sb.auth.getUser()).data.user
     if (!u) throw new Error('não consegui abrir sessão para conduzir')
 
-    // As salas anteriores deste host deixam de existir. Enquanto elas ficavam
-    // de pé, o aluno que tinha a aba aberta — ou o link velho no histórico —
-    // seguia entrando numa operação abandonada, sem nada na tela dizendo isso.
-    // Agentes e envios caem junto, por cascade.
-    await sb.from('salas').delete().eq('host_id', u.id)
-
-    // Encerra o que esta credencial abriu antes. Sem isto a sala de ontem
-    // continua no ar, e o aluno que guardou o endereço volta para ela: a turma
-    // se divide em duas operações sem ninguém perceber. Agentes e envios das
-    // salas antigas saem junto, por cascade.
+    // As salas anteriores desta credencial deixam de existir. Sem isto a sala
+    // de ontem continua no ar e o aluno que guardou o endereço volta para ela:
+    // a turma se divide em duas operações sem ninguém perceber. Agentes e
+    // envios das salas antigas saem junto, por cascade.
     await sb.from('salas').delete().eq('host_id', u.id)
 
     // Código curto e legível de longe: o aluno vai digitá-lo olhando o telão.

@@ -73,6 +73,24 @@ export const VAZIA: Partida = {
   api: null,
 }
 
+/**
+ * Transforma o que o banco atira em uma frase legível.
+ *
+ * O PostgREST não erra com `Error`: erra com `{message, code, hint}`. Passar
+ * isso por `String()` dava "[object Object]" na tela do host, que é pior que
+ * não dizer nada — parece defeito nosso e não diz o que tentar.
+ */
+function motivo(err: unknown): string {
+  if (err instanceof Error) return err.message
+  if (err && typeof err === 'object') {
+    const e = err as { message?: string; code?: string; hint?: string }
+    const partes = [e.message, e.code && `código ${e.code}`, e.hint].filter(Boolean)
+    if (partes.length) return partes.join(' — ')
+  }
+  const texto = String(err)
+  return texto === '[object Object]' ? 'o servidor recusou sem dizer por quê' : texto
+}
+
 const CHAVE_DOSSIE = 'orquidea_dossie'
 const MULTIPLICADOR = { facil: 1, medio: 1.5, dificil: 2 } as const
 
@@ -150,6 +168,7 @@ type Loja = Partida & {
   erroRede: string
 
   defina: (t: Desafio[], api: { base: string; token: string }) => Promise<void>
+  tenteDeNovo: () => Promise<void>
   entre: (codigo: string, nick: string, avatar: string) => Promise<boolean>
   retome: (codigoPedido?: string) => Promise<void>
   espelhe: (codigo: string) => Promise<void>
@@ -173,14 +192,35 @@ export const usePartida = create<Loja>((set, get) => ({
   // existe mais, e a tela não voltaria para a identificação.
   aplique: (p) => set(p.codigo ? p : { ...p, euId: null }),
 
+  /**
+   * Abre a sala com o dossiê carregado.
+   *
+   * A falha aqui é a mais cara da aula: sem sala não há link, e o que a tela
+   * mostrava era um "----" calado. Aconteceu uma vez em dez ensaios contra o
+   * Supabase — rede, sessão anônima, qualquer coisa. Com a turma esperando, o
+   * host precisa ler o motivo e ter um botão, não adivinhar.
+   */
   defina: async (trilha, api) => {
-    set({ trilha })
+    set({ trilha, erroRede: '' })
     try {
       localStorage.setItem(CHAVE_DOSSIE, JSON.stringify({ trilha, api }))
     } catch {
       /* sem espaço: a trilha segue valendo só nesta aba */
     }
-    set(await get().transporte.abrirSala(trilha.map(talao), api))
+    try {
+      set(await get().transporte.abrirSala(trilha.map(talao), api))
+    } catch (err) {
+      set({ erroRede: `Não abriu a sala: ${motivo(err)}` })
+    }
+  },
+
+  /** Tenta abrir a sala outra vez com o dossiê que já está neste navegador. */
+  tenteDeNovo: async () => {
+    const { trilha, api } = get()
+    const guardado = lerDossie()
+    const alvo = api ?? guardado.api
+    if (!trilha.length || !alvo) return
+    await get().defina(trilha, alvo)
   },
 
   entre: async (codigo, nick, avatar) => {
@@ -213,7 +253,7 @@ export const usePartida = create<Loja>((set, get) => ({
     try {
       return await e.transporte.selar(oc.key, codigo, segundos)
     } catch (err) {
-      return { ok: false, motivo: err instanceof Error ? err.message : String(err) }
+      return { ok: false, motivo: motivo(err) }
     }
   },
 
@@ -271,8 +311,13 @@ export const usePartida = create<Loja>((set, get) => ({
   reinicie: async () => {
     const { transporte, trilha, api } = get()
     await transporte.novaSala()
-    set({ ...VAZIA, trilha, api })
-    if (trilha.length && api) set(await transporte.abrirSala(trilha.map(talao), api))
+    set({ ...VAZIA, trilha, api, erroRede: '' })
+    if (!trilha.length || !api) return
+    try {
+      set(await transporte.abrirSala(trilha.map(talao), api))
+    } catch (err) {
+      set({ erroRede: `Não abriu a sala nova: ${motivo(err)}` })
+    }
   },
 
   /** Esquece o dossiê deste navegador e volta ao seletor de arquivo. */
