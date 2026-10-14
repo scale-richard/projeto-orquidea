@@ -109,6 +109,15 @@ drop policy if exists agentes_visiveis on public.agentes;
 create policy agentes_visiveis on public.agentes
   for select using (esta_na_sala(sala_id) or e_host_da_sala(sala_id));
 
+-- O agente enxerga a própria linha sem consultar nada. Parece redundante com a
+-- política acima, e não é: `esta_na_sala()` é stable, roda no snapshot do início
+-- do comando e não vê a linha que o próprio INSERT está criando. Como o
+-- PostgREST faz INSERT ... RETURNING, a entrada inteira era recusada com 42501 —
+-- o aluno clicava em "Entrar na operação" e o formulário não reagia.
+drop policy if exists agentes_veem_a_si on public.agentes;
+create policy agentes_veem_a_si on public.agentes
+  for select using (id = auth.uid());
+
 -- `pontos = 0` no insert não é detalhe: sem ele o aluno entra na sala já
 -- declarando a própria pontuação, e o `using (id = auth.uid())` da política de
 -- update não impediria nada, porque a fraude aconteceria na entrada.

@@ -115,6 +115,10 @@ export const transporteLocal: Transporte = {
     gravar((p) => ({ ...VAZIA, codigo: codigoNovo(), vitrine: p.vitrine, api: p.api, marcas: Array(p.vitrine.length).fill(null) }))
   },
 
+  async identidade() {
+    return meuId()
+  },
+
   ouvir(aoMudar) {
     ouvintes.add(aoMudar)
     const deOutraAba = (e: MessageEvent<Partida>) => aoMudar(e.data)

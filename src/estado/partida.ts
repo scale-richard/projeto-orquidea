@@ -179,15 +179,17 @@ export const usePartida = create<Loja>((set, get) => ({
   },
 
   entre: async (codigo, nick, avatar) => {
-    const p = await get().transporte.entrarNaSala(codigo.trim().toUpperCase(), nick, avatar)
+    const t = get().transporte
+    const p = await t.entrarNaSala(codigo.trim().toUpperCase(), nick, avatar)
     if (!p) return false
-    set({ ...p, euId: meuId() })
+    set({ ...p, euId: await t.identidade() })
     return true
   },
 
   retome: async () => {
-    const p = await get().transporte.retomar()
-    if (p) set({ ...p, euId: meuId() })
+    const t = get().transporte
+    const p = await t.retomar()
+    if (p) set({ ...p, euId: await t.identidade() })
   },
 
   sele: async (codigo, segundos) => {

@@ -19,6 +19,7 @@ export default function Jogador() {
   const [sala, setSala] = useState(() => new URLSearchParams(location.search).get('sala')?.toUpperCase() ?? '')
   const [nick, setNick] = useState('')
   const [recusa, setRecusa] = useState('')
+  const [entrando, setEntrando] = useState(false)
   const [avatar, setAvatar] = useState(AVATARES[0]!)
   const [codigo, setCodigo] = useState('')
   const [exemplos, setExemplos] = useState<ResultadoExemplo[]>([])
@@ -95,10 +96,20 @@ export default function Jogador() {
           className="join-card paper"
           onSubmit={async (e) => {
             e.preventDefault()
-            if (!nick.trim() || sala.trim().length < 4) return
+            if (!nick.trim() || sala.trim().length < 4 || entrando) return
             setRecusa('')
-            const entrou = await entre(sala, nick.trim().slice(0, 24), avatar)
-            if (!entrou) setRecusa('Não encontrei essa operação. Confira o código no telão.')
+            setEntrando(true)
+            try {
+              const entrou = await entre(sala, nick.trim().slice(0, 24), avatar)
+              if (!entrou) setRecusa('Não encontrei essa operação. Confira o código no telão.')
+            } catch (err) {
+              // Sem este catch a falha virava promessa rejeitada e o formulário
+              // só não reagia — o aluno clica de novo, e de novo, sem nada na
+              // tela. Em sala, isso vira "o meu não abre" e ninguém sabe por quê.
+              setRecusa(`Não consegui entrar: ${err instanceof Error ? err.message : String(err)}`)
+            } finally {
+              setEntrando(false)
+            }
           }}
         >
           <Logo />
@@ -136,7 +147,9 @@ export default function Jogador() {
           </div>
 
           <p className="err">{recusa}</p>
-          <button className="btn" type="submit">Entrar na operação</button>
+          <button className="btn" type="submit" disabled={entrando}>
+            {entrando ? 'Entrando…' : 'Entrar na operação'}
+          </button>
         </form>
       </div>
     )

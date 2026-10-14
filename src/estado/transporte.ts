@@ -51,6 +51,16 @@ export type Transporte = {
   /** Host: abandona a sala atual e começa outra. */
   novaSala: () => Promise<void>
 
+  /**
+   * Quem é este agente, no vocabulário do próprio transporte.
+   *
+   * Não dá para a loja inventar esse id: no local ele é um uuid de sessão, e
+   * online é o usuário do Supabase, que é o que está gravado em `agentes.id`.
+   * Enquanto a loja gerava o dele, o aluno entrava no banco e não se encontrava
+   * na própria lista — a tela ficava presa na identificação sem erro nenhum.
+   */
+  identidade: () => Promise<string>
+
   /** Avisa quando qualquer parte da partida mudou. */
   ouvir: (aoMudar: (p: Partida) => void) => () => void
 }

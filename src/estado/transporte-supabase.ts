@@ -278,6 +278,10 @@ export const transporteSupabase: Transporte = {
     }
   },
 
+  async identidade() {
+    return (await sb.auth.getUser()).data.user?.id ?? ''
+  },
+
   ouvir(aoMudar) {
     ouvintes.add(aoMudar)
     if (salaId && !inscricao) acompanhar(salaId)
