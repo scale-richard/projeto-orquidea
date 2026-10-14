@@ -2,7 +2,7 @@
   "trilha": "Projeto Orquídea — API",
   "versao": 4,
   "api": {
-    "base": "http://localhost:8899/api",
+    "base": "/api",
     "token": "ORDO-2026"
   },
   "desafios": [

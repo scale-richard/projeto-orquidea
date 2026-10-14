@@ -87,7 +87,10 @@ export default function Jogador() {
       elementoNome: oc.elemento,
       titulo: oc.title,
       texto: oc.story,
-      base: p.api.base,
+      // O dossiê guarda a base relativa — `/api` —, que é o que faz o mesmo
+      // arquivo valer em dev e na Vercel. No papel, porém, o aluno precisa ver
+      // o endereço de verdade, senão não sabe para onde está chamando.
+      base: new URL(p.api.base, location.origin).href,
       exemplos: oc.examples,
       carimbo: oc.level === 'dificil' ? 'PRIORIDADE MÁXIMA' : 'CONFIDENCIAL',
     })
