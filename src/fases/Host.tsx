@@ -56,6 +56,10 @@ export default function Host() {
   const [erro, setErro] = useState('')
   const [julgando, setJulgando] = useState('')
   const [confirmando, setConfirmando] = useState(false)
+  // Contador só para reentrar no efeito quando uma apuração termina: envios que
+  // chegaram enquanto ela rodava são recusados pelo guard de "em curso", e sem
+  // isto ninguém voltaria para buscá-los.
+  const [ciclo, setCiclo] = useState(0)
   const emCurso = useRef(false)
   // Vereditos já apurados e ainda não publicados, por ocorrência e agente.
   const apurados = useRef(new Map<string, { agenteId: string; aprovado: boolean; parecer: string; pontos: number }>())
@@ -193,7 +197,13 @@ export default function Host() {
         // Publica só no parecer. Apurado durante a ocorrência, o veredito
         // chegaria ao agente antes da hora e o pódio subiria no telão no meio
         // do tempo — a virada que faz a dinâmica funcionar iria junto.
-        if (p.fase === 'parecer') {
+        //
+        // A fase vem da loja agora, não da closure: a apuração leva segundos
+        // (o Pyodide carrega na primeira), e se o host encerrar nesse meio o
+        // `p.fase` capturado aqui ainda diz 'ocorrencia'. O veredito ficava
+        // apurado e nunca publicado, e a nova entrada do efeito desistia no
+        // guard de "em curso" — a turma inteira travada em "Arquivo selado".
+        if (usePartida.getState().fase === 'parecer') {
           const desta = [...prontos.entries()]
             .filter(([k]) => k.startsWith(`${d.key}|`))
             .map(([, v]) => v)
@@ -203,10 +213,15 @@ export default function Host() {
         if (montado.current) setErro('falha ao julgar: ' + String(e))
       } finally {
         emCurso.current = false
-        if (montado.current) setJulgando('')
+        if (montado.current) {
+          setJulgando('')
+          setCiclo((n) => n + 1)
+        }
       }
     })()
-  }, [p.fase, p.indice, p.envios, trilha, api, julgue])
+    // Sem cleanup que cancele: a escrita é idempotente e o resultado vale
+    // mesmo se o componente re-renderizou no meio da apuração.
+  }, [p.fase, p.indice, p.envios, trilha, api, julgue, ciclo])
 
   const origem = location.origin
   const oc = p.vitrine[p.indice]
