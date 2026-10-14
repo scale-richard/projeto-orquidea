@@ -189,9 +189,37 @@ alter table public.salas   replica identity full;
 alter table public.agentes replica identity full;
 alter table public.envios  replica identity full;
 
--- ─────────────────────────── primeiro host ───────────────────────────
--- Depois de entrar uma vez pelo magic link, rode com o seu e-mail:
+-- ─────────────────────────── quem pode conduzir ───────────────────────────
 --
---   insert into public.hosts (id, email)
---   select id, email from auth.users where email = 'richardprogs@gmail.com'
---   on conflict (id) do nothing;
+-- Virar host por `insert ... select from auth.users` só funciona DEPOIS do
+-- primeiro acesso: rodado antes, não acha ninguém, insere zero linhas e não
+-- reclama — e o erro só aparece na hora de abrir a sala, diante da turma.
+--
+-- A lista abaixo tira a ordem da jogada: quem entrar com um e-mail dela vira
+-- host na criação do usuário, tenha entrado antes ou depois de ser cadastrado.
+create table if not exists public.hosts_autorizados (
+  email text primary key
+);
+
+insert into public.hosts_autorizados (email)
+values ('richardprogs@gmail.com')
+on conflict (email) do nothing;
+
+alter table public.hosts_autorizados enable row level security;
+-- Nenhuma política: a lista não é legível pela API, só pelo gatilho.
+
+create or replace function public.promove_host()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.email is not null
+     and exists (select 1 from hosts_autorizados where email = lower(new.email)) then
+    insert into public.hosts (id, email) values (new.id, new.email)
+    on conflict (id) do nothing;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists ao_criar_usuario_promove_host on auth.users;
+create trigger ao_criar_usuario_promove_host
+  after insert on auth.users
+  for each row execute function public.promove_host();
