@@ -52,7 +52,7 @@ function Endereco({ rotulo, dica, url, acao }: { rotulo: string; dica: string; u
 
 export default function Host() {
   const p = usePartida()
-  const { defina, avance, reinicie, julgue, trilha, api } = usePartida()
+  const { defina, avance, reinicie, troqueDossie, julgue, trilha, api } = usePartida()
   const [erro, setErro] = useState('')
   const [julgando, setJulgando] = useState('')
   const emCurso = useRef(false)
@@ -207,6 +207,11 @@ export default function Host() {
           </span>
           <span className="lbl">{p.agentes.length} {p.agentes.length === 1 ? 'agente' : 'agentes'}</span>
           {julgando && <span className="lbl" style={{ color: 'var(--gold)' }}>{julgando}</span>}
+          {/* Trocar o dossiê é o caminho para carregar um arquivo novo: a trilha
+              fica guardada neste navegador, então sem isto o seletor nunca volta. */}
+          {!!trilha.length && (
+            <button className="btn ghost sm" onClick={troqueDossie}>Trocar dossiê</button>
+          )}
           <button className="btn danger sm" onClick={reinicie}>Nova sala</button>
         </div>
       </header>

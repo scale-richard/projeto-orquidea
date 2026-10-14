@@ -156,6 +156,7 @@ type Loja = Partida & {
   julgue: (desafioKey: string, v: Veredito[]) => Promise<void>
   avance: () => Promise<void>
   reinicie: () => Promise<void>
+  troqueDossie: () => Promise<void>
   aplique: (p: Partida) => void
 }
 
@@ -243,8 +244,29 @@ export const usePartida = create<Loja>((set, get) => ({
     }
   },
 
+  /**
+   * Abandona a sala atual e abre outra com o mesmo dossiê.
+   *
+   * O transporte só sabe abandonar; abrir é com a loja, que é quem tem a
+   * trilha. Enquanto reiniciar era só abandonar, o online ficava num limbo: o
+   * dossiê continuava na tela, o código virava "----" e nada acontecia mais.
+   */
   reinicie: async () => {
+    const { transporte, trilha, api } = get()
+    await transporte.novaSala()
+    set({ ...VAZIA, trilha, api })
+    if (trilha.length && api) set(await transporte.abrirSala(trilha.map(talao), api))
+  },
+
+  /** Esquece o dossiê deste navegador e volta ao seletor de arquivo. */
+  troqueDossie: async () => {
     await get().transporte.novaSala()
+    try {
+      localStorage.removeItem(CHAVE_DOSSIE)
+    } catch {
+      /* nada a limpar */
+    }
+    set({ ...VAZIA, trilha: [] })
   },
 }))
 

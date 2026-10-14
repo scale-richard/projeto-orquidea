@@ -111,8 +111,9 @@ export const transporteLocal: Transporte = {
     }))
   },
 
+  // Só abandona, igual ao online: quem reabre é a loja, que tem a trilha.
   async novaSala() {
-    gravar((p) => ({ ...VAZIA, codigo: codigoNovo(), vitrine: p.vitrine, api: p.api, marcas: Array(p.vitrine.length).fill(null) }))
+    gravar(() => ({ ...VAZIA }))
   },
 
   async identidade() {
