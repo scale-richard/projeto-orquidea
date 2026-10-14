@@ -8,7 +8,9 @@
     "api": "node scripts/api-local.js",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prebuild": "node scripts/baixa-pyodide.mjs",
+    "predev": "node scripts/baixa-pyodide.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.58.0",

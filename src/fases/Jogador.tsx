@@ -71,11 +71,57 @@ export default function Jogador() {
   const meuEnvio = p.envios.find((e) => e.agenteId === euId && e.key === oc?.key)
   const emCampo = p.fase === 'ocorrencia' && !!oc && !!eu && !meuEnvio
 
+  /**
+   * O rascunho fica guardado por ocorrência, neste navegador.
+   *
+   * Sem isto, um F5 — ou o navegador fechando sozinho — devolvia o agente ao
+   * código quebrado original, com o cronômetro correndo e cinco minutos de
+   * raciocínio perdidos. Guardar é barato e o prejuízo de não guardar cai todo
+   * em cima de quem menos pode pagar por ele no meio de uma prova.
+   */
+  const chaveRascunho = oc ? `orquidea_rascunho_${p.codigo}_${oc.key}` : ''
+
+  // Rascunho de sala que já acabou não serve a ninguém e ficaria aqui para
+  // sempre — numa máquina de laboratório, aula após aula.
   useEffect(() => {
-    setCodigo(oc?.broken_code ?? '')
+    if (!p.codigo) return
+    try {
+      const prefixo = `orquidea_rascunho_${p.codigo}_`
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('orquidea_rascunho_') && !k.startsWith(prefixo))
+        .forEach((k) => localStorage.removeItem(k))
+    } catch {
+      /* sem armazenamento: nada a limpar */
+    }
+  }, [p.codigo])
+
+  useEffect(() => {
+    if (!oc) {
+      setCodigo('')
+    } else {
+      let guardado: string | null = null
+      try {
+        guardado = localStorage.getItem(chaveRascunho)
+      } catch {
+        /* sem armazenamento: começa do código quebrado, como antes */
+      }
+      setCodigo(guardado ?? oc.broken_code)
+    }
     setExemplos([])
     setEstado('')
-  }, [oc?.key])
+  }, [oc?.key, chaveRascunho])
+
+  useEffect(() => {
+    if (!chaveRascunho || !codigo) return
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem(chaveRascunho, codigo)
+      } catch {
+        /* cota cheia: o rascunho vale só em memória */
+      }
+    }, 400)
+    return () => clearTimeout(t)
+  }, [codigo, chaveRascunho])
 
   // relógio do aluno: alimenta o número e a areia da ampulheta
   useEffect(() => {

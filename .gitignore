@@ -6,3 +6,6 @@ dist/
 *.log
 *.tsbuildinfo
 .DS_Store
+
+# o Pyodide e baixado pelo build (scripts/baixa-pyodide.mjs)
+public/pyodide/

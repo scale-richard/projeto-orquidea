@@ -2,7 +2,15 @@
 import engineFonte from './engine.py?raw'
 import type { Pedido, Aviso } from './tipos'
 
-const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.28.3/full/pyodide.mjs'
+/**
+ * O Python vem do nosso próprio domínio, servido junto com o site.
+ *
+ * Buscá-lo no cdn.jsdelivr.net ao vivo punha a aula nas mãos de uma rede que
+ * não é nossa: são 12 MB por agente, cinquenta ao mesmo tempo, e um firewall
+ * corporativo que bloqueie o CDN derruba tudo sem nada do nosso lado estar
+ * errado. O build já trouxe os arquivos (scripts/baixa-pyodide.mjs).
+ */
+const PYODIDE = new URL('/pyodide/pyodide.mjs', self.location.origin).href
 
 type Py = { runPython: (c: string) => string; globals: { set: (k: string, v: unknown) => void } }
 
