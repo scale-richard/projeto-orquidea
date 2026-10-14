@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { lerBanco, trilha as sóTrilha } from '../dados/banco'
 import { usePartida, ouvirPartida, ROTULO_FASE, pontuar, ranking, transporteEscolhido } from '../estado/partida'
 import { Logo, PilulaNivel, PilulaElemento } from '../componentes/ui'
@@ -15,12 +15,46 @@ const PROXIMO: Record<string, string> = {
   fim: '—',
 }
 
+/**
+ * Um endereço com o texto inteiro à vista e um botão que copia.
+ *
+ * O texto fica visível de propósito: numa sala sem área de transferência
+ * compartilhada — ou quando o navegador recusa a permissão — ainda dá para ler
+ * e digitar. Um botão sozinho não tem plano B.
+ */
+function Endereco({ rotulo, dica, url, acao }: { rotulo: string; dica: string; url: string; acao?: ReactNode }) {
+  const [copiado, setCopiado] = useState(false)
+  return (
+    <div className="endereco">
+      <span className="lbl">{rotulo}</span>
+      <code title={url}>{url}</code>
+      <span className="muted">{dica}</span>
+      <span className="row">
+        <button
+          className="btn soft sm"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url)
+              setCopiado(true)
+              setTimeout(() => setCopiado(false), 2000)
+            } catch {
+              // sem permissão: o endereço já está escrito aí ao lado
+            }
+          }}
+        >
+          {copiado ? 'Copiado' : 'Copiar'}
+        </button>
+        {acao}
+      </span>
+    </div>
+  )
+}
+
 export default function Host() {
   const p = usePartida()
   const { defina, avance, reinicie, julgue, trilha, api } = usePartida()
   const [erro, setErro] = useState('')
   const [julgando, setJulgando] = useState('')
-  const [copiado, setCopiado] = useState(false)
   const emCurso = useRef(false)
   const montado = useRef(true)
   // O StrictMode desmonta e remonta: sem reerguer a flag aqui, ela ficava
@@ -38,13 +72,17 @@ export default function Host() {
   }, [])
 
   const carregar = useCallback(
-    (bruto: unknown) => {
+    async (bruto: unknown) => {
       try {
         const b = lerBanco(bruto)
-        defina(sóTrilha(b), b.api)
         setErro('')
+        // `defina` é assíncrono: sem o await, uma falha ao abrir a sala virava
+        // promessa rejeitada e este catch nunca via nada. A trilha aparecia na
+        // tela — ela é gravada antes — e o código da sala ficava em "----", sem
+        // uma linha de erro em lugar nenhum.
+        await defina(sóTrilha(b), b.api)
       } catch (e) {
-        setErro(String(e))
+        setErro(`não consegui abrir a sala: ${e instanceof Error ? e.message : String(e)}`)
       }
     },
     [defina],
@@ -149,6 +187,7 @@ export default function Host() {
     })()
   }, [p.fase, p.indice, p.envios, trilha, api, julgue])
 
+  const origem = location.origin
   const oc = p.vitrine[p.indice]
   const desta = p.envios.filter((e) => e.key === oc?.key)
   const aprovados = desta.filter((e) => e.aprovado === true).length
@@ -159,32 +198,6 @@ export default function Host() {
         <div className="row">
           <Logo />
           <span className="room-code">{p.codigo || '----'}</span>
-          {p.codigo && (
-            <>
-              <a className="btn soft sm" href={`/telao/${p.codigo}`} target="_blank" rel="noopener">
-                Abrir telão
-              </a>
-              {/* O link já leva o código: quem clicar cai na identificação com o
-                  campo preenchido, e só escolhe nick e marca. */}
-              <button
-                className="btn soft sm"
-                onClick={async () => {
-                  const link = `${location.origin}/?sala=${p.codigo}`
-                  try {
-                    await navigator.clipboard.writeText(link)
-                    setCopiado(true)
-                    setTimeout(() => setCopiado(false), 2500)
-                  } catch {
-                    // Sem permissão de área de transferência, mostrar o link
-                    // ainda resolve: dá para selecionar e copiar na mão.
-                    setErro(link)
-                  }
-                }}
-              >
-                {copiado ? 'Link copiado' : 'Copiar link da turma'}
-              </button>
-            </>
-          )}
         </div>
         <div className="row">
           {/* Qual transporte está conduzindo. Local e online abrem telas idênticas,
@@ -199,6 +212,35 @@ export default function Host() {
       </header>
 
       {erro && <p className="err" style={{ padding: '12px 22px' }}>{erro}</p>}
+
+      {/* Os três endereços da operação, sempre à mão: um vai pro projetor, um
+          vai pro chat da turma, e o código é o que você fala em voz alta
+          quando alguém perde o link. Procurar isso no meio da aula é o tipo de
+          atrito que custa cinco minutos de turma. */}
+      {p.codigo && (
+        <section className="enderecos">
+          <Endereco
+            rotulo="Telão"
+            dica="abra numa janela e jogue no projetor"
+            url={`${origem}/telao/${p.codigo}`}
+            acao={
+              <a className="btn soft sm" href={`/telao/${p.codigo}`} target="_blank" rel="noopener">
+                Abrir
+              </a>
+            }
+          />
+          <Endereco
+            rotulo="Link da turma"
+            dica="já leva o código; o agente só escolhe nick"
+            url={`${origem}/?sala=${p.codigo}`}
+          />
+          <div className="endereco">
+            <span className="lbl">Código</span>
+            <strong className="room-code grande">{p.codigo}</strong>
+            <span className="muted">para quem perder o link, em {origem}</span>
+          </div>
+        </section>
+      )}
 
       {!trilha.length ? (
         <div className="hero">

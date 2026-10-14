@@ -31,7 +31,21 @@ export const sb = createClient(url ?? 'http://demo.invalido', key ?? 'demo', {
  * nesta sessão — limpar os dados do navegador no meio da aula custa a sala.
  */
 export async function sessaoAnonima(nick?: string): Promise<Session> {
-  const atual = (await sb.auth.getSession()).data.session
+  let atual = (await sb.auth.getSession()).data.session
+
+  // A sessão guardada pode apontar para um usuário que não existe mais — o
+  // banco foi limpo, o projeto recriado, o usuário apagado no painel. O token
+  // continua assinado e dentro da validade, então `getSession` a devolve como
+  // boa, e só a primeira escrita falha: a chave estrangeira não acha o dono.
+  // `getUser` pergunta ao servidor, que é a única forma de saber.
+  if (atual) {
+    const { error } = await sb.auth.getUser()
+    if (error) {
+      await sb.auth.signOut()
+      atual = null
+    }
+  }
+
   const sessao = atual ?? (await sb.auth.signInAnonymously()).data.session
   if (!sessao) throw new Error('não consegui abrir sessão anônima')
   if (nick) await sb.auth.updateUser({ data: { nick } })

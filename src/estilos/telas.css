@@ -186,3 +186,14 @@
 .ampulheta-tv .conta{font-family:var(--mono);font-weight:600;font-variant-numeric:tabular-nums;
   font-size:clamp(2rem,4.4vw,3.6rem);line-height:1;color:var(--bone)}
 .ampulheta-tv .conta.low{color:var(--crimson-hot)}
+
+/* ── os três endereços da operação, na tela de quem conduz ── */
+.enderecos{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;padding:12px 22px 0}
+.endereco{display:flex;flex-direction:column;gap:6px;padding:12px 14px;
+  border:1px solid var(--linha);border-radius:10px;background:rgba(255,255,255,.015)}
+.endereco code{font-family:var(--mono);font-size:12px;color:var(--osso);
+  /* o endereço inteiro numa linha só: quebrado no meio ninguém lê de longe */
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.endereco .muted{font-size:11px}
+.endereco .row{gap:6px}
+.room-code.grande{font-size:30px;letter-spacing:.3em;color:var(--gold)}
