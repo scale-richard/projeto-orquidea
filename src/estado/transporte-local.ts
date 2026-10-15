@@ -1,4 +1,4 @@
-import type { Transporte } from './transporte'
+import type { Transporte, Anuncio } from './transporte'
 import type { Partida } from './partida'
 import { VAZIA, codigoNovo, meuId } from './partida'
 
@@ -6,6 +6,11 @@ const CHAVE = 'orquidea_partida'
 const CANAL = 'orquidea'
 
 const canal = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CANAL) : null
+const canalPresenca =
+  typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`${CANAL}-presenca`) : null
+
+const ouvintesPresenca = new Set<(l: Anuncio[]) => void>()
+const presentes = new Map<string, Anuncio>()
 
 /**
  * Os ouvintes desta aba. O BroadcastChannel não ecoa para quem postou, então
@@ -136,6 +141,28 @@ export const transporteLocal: Transporte = {
     return () => {
       ouvintes.delete(aoMudar)
       canal?.removeEventListener('message', deOutraAba)
+    }
+  },
+
+  // Sem servidor a checagem anda por um canal próprio entre as abas. Serve para
+  // ensaiar a tela do saguão sozinho, com o mesmo comportamento do online.
+  async anunciar(a) {
+    presentes.set(a.id, a)
+    canalPresenca?.postMessage(a)
+    ouvintesPresenca.forEach((ao) => ao([...presentes.values()]))
+  },
+
+  ouvirPresenca(aoMudar) {
+    ouvintesPresenca.add(aoMudar)
+    const deOutraAba = (e: MessageEvent<Anuncio>) => {
+      presentes.set(e.data.id, e.data)
+      aoMudar([...presentes.values()])
+    }
+    canalPresenca?.addEventListener('message', deOutraAba)
+    aoMudar([...presentes.values()])
+    return () => {
+      ouvintesPresenca.delete(aoMudar)
+      canalPresenca?.removeEventListener('message', deOutraAba)
     }
   },
 }

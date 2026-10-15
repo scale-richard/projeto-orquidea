@@ -12,6 +12,7 @@ import {
 import { usePartida, ouvirPartida, ranking, AVATARES } from '../estado/partida'
 import { runner } from '../runner'
 import type { ResultadoExemplo } from '../runner/tipos'
+import { aoEsperarCredencial } from '../supabase'
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 
@@ -34,6 +35,9 @@ export default function Jogador() {
   const [nick, setNick] = useState('')
   const [recusa, setRecusa] = useState('')
   const [entrando, setEntrando] = useState(false)
+  /** O que a fila de credenciais está dizendo, quando há fila. */
+  const [espera, setEspera] = useState('')
+  useEffect(() => aoEsperarCredencial(setEspera), [])
   const [selando, setSelando] = useState(false)
   // Briefing só no primeiro acesso desta aba: quem recarrega no meio da aula
   // não quer ler a abertura de novo com o tempo correndo.
@@ -44,6 +48,9 @@ export default function Jogador() {
   const [exemplos, setExemplos] = useState<ResultadoExemplo[]>([])
   const [estado, setEstado] = useState('')
   const [relogio, setRelogio] = useState(0)
+  /** Como foi a checagem desta máquina, para o próprio agente ler no saguão. */
+  const [checagem, setChecagem] = useState<'checando' | 'pronto' | 'falhou'>('checando')
+  const [checagemDetalhe, setChecagemDetalhe] = useState('')
 
   const caixaDossie = useRef<HTMLDivElement>(null)
   const caixaAmpulheta = useRef<HTMLDivElement>(null)
@@ -70,16 +77,53 @@ export default function Jogador() {
   const eu = p.agentes.find((a) => a.id === euId)
 
   /**
-   * Baixa o Python assim que o agente se identifica, ainda no saguão.
+   * Checa esta máquina assim que o agente se identifica, ainda no saguão.
    *
-   * São doze megabytes. Buscá-los no primeiro clique em "testar evidências"
-   * gastava meio minuto do tempo da ocorrência, com o cronômetro correndo e a
-   * tela parada. No saguão ninguém está sendo cronometrado, e quando a
-   * ocorrência abre o interpretador já está de pé.
+   * Duas coisas num passo só. Baixa o Python agora — são doze megabytes, e
+   * buscá-los no primeiro clique em "testar evidências" gastava meio minuto do
+   * tempo da ocorrência, com o cronômetro correndo. E conta ao host se deu:
+   * não há como ensaiar com cinquenta computadores antes da aula, então a
+   * checagem mora na versão final e acontece enquanto a turma digita o nick.
+   *
+   * A ordem importa: Python primeiro, API depois. Se o interpretador não sobe,
+   * saber da API não muda nada — e o host precisa da primeira causa, não da
+   * segunda.
    */
   useEffect(() => {
-    if (eu) void runner.boot().catch(() => {})
-  }, [!!eu])
+    if (!eu || !p.api) return
+    const t = usePartida.getState().transporte
+    const quem = { id: eu.id, nick: eu.nick }
+    let vivo = true
+    setChecagem('checando')
+    void t.anunciar({ ...quem, estado: 'checando' }).catch(() => {})
+    void (async () => {
+      let falha = ''
+      try {
+        await runner.boot()
+      } catch {
+        falha = 'o Python não carregou nesta máquina'
+      }
+      if (!falha) {
+        try {
+          const r = await fetch(`${p.api!.base}/ocorrencias?limite=1`, {
+            headers: { authorization: `Bearer ${p.api!.token}` },
+          })
+          if (!r.ok) falha = `a API respondeu ${r.status}`
+        } catch {
+          falha = 'a API não respondeu'
+        }
+      }
+      if (!vivo) return
+      setChecagem(falha ? 'falhou' : 'pronto')
+      setChecagemDetalhe(falha)
+      await t
+        .anunciar({ ...quem, estado: falha ? 'falhou' : 'pronto', ...(falha ? { detalhe: falha } : {}) })
+        .catch(() => {})
+    })()
+    return () => {
+      vivo = false
+    }
+  }, [eu?.id, p.api?.base])
   const meuEnvio = p.envios.find((e) => e.agenteId === euId && e.key === oc?.key)
   const emCampo = p.fase === 'ocorrencia' && !!oc && !!eu && !meuEnvio
 
@@ -213,17 +257,39 @@ export default function Jogador() {
 
   if (abrindo) return <Abertura aoTerminar={() => setAbrindo(false)} />
 
+  /**
+   * Máquina que não passou na checagem, dito ao próprio agente.
+   *
+   * Só a falha aparece aqui. O sucesso quem precisa ver é quem conduz — para o
+   * agente, "está tudo bem" é ruído em cima da imersão. A falha é o contrário:
+   * em silêncio ele só descobriria no primeiro clique da ocorrência, com o
+   * cronômetro correndo, e é ele quem pode levantar a mão ou recarregar.
+   *
+   * Fica fora das telas porque atravessa todas: no saguão o agente está lendo
+   * o briefing, e um aviso escondido atrás dele não é um aviso.
+   */
+  const avisoMaquina =
+    checagem === 'falhou' && p.fase === 'lobby' ? (
+      <div className="tarja-maquina">
+        Esta máquina tem um problema: {checagemDetalhe}. Avise quem está conduzindo — recarregar a página
+        costuma resolver.
+      </div>
+    ) : null
+
   // O briefing sai de cena sozinho quando a ocorrência abre: ninguém fica
   // preso lendo a abertura com o cronômetro já correndo.
   if (briefing && eu && p.fase === 'lobby') {
     return (
-      <Briefing
-        nick={eu.nick}
-        avatar={eu.avatar}
-        total={p.vitrine.length}
-        primeira={p.vitrine[0]}
-        aoFechar={() => setBriefing(false)}
-      />
+      <>
+        <Briefing
+          nick={eu.nick}
+          avatar={eu.avatar}
+          total={p.vitrine.length}
+          primeira={p.vitrine[0]}
+          aoFechar={() => setBriefing(false)}
+        />
+        {avisoMaquina}
+      </>
     )
   }
 
@@ -298,8 +364,13 @@ export default function Jogador() {
           </div>
 
           <p className="err">{recusa}</p>
+          {/* A espera por credencial, enquanto ela existe. Numa turma de
+              cinquenta saindo pelo mesmo IP, alguns entram numa fila de alguns
+              segundos — e um botão escrito "Entrando…" por trinta segundos, sem
+              dizer mais nada, é indistinguível de travado. */}
+          {!!espera && <p className="muted">{espera}</p>}
           <button className="btn" type="submit" disabled={entrando}>
-            {entrando ? 'Entrando…' : 'Entrar na operação'}
+            {entrando ? (espera ? 'Na fila…' : 'Entrando…') : 'Entrar na operação'}
           </button>
         </form>
       </div>
@@ -367,8 +438,16 @@ export default function Jogador() {
                 {meuEnvio.parecer}
               </div>
             )}
+            {/* Enquanto a checagem corre, uma linha discreta: o terminal ainda
+                não está de pé e o agente não deveria descobrir isso no clique. */}
+            {p.fase === 'lobby' && checagem === 'checando' && (
+              <p className="muted" style={{ marginTop: 14 }}>
+                Preparando o terminal desta máquina…
+              </p>
+            )}
           </div>
         </div>
+        {avisoMaquina}
       </>
     )
   }

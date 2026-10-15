@@ -4,6 +4,7 @@ import { usePartida, ouvirPartida, ROTULO_FASE, pontuar, ranking, transporteEsco
 import { Logo, PilulaNivel, PilulaElemento, BotaoSom } from '../componentes/ui'
 import { runner } from '../runner'
 import type { Spec } from '../runner/tipos'
+import type { Anuncio } from '../estado/transporte'
 
 const NO_AR = transporteEscolhido.nome === 'supabase'
 
@@ -57,6 +58,10 @@ export default function Host() {
   const [erro, setErro] = useState('')
   const [julgando, setJulgando] = useState('')
   const [confirmando, setConfirmando] = useState(false)
+  /** O que as máquinas da turma estão dizendo sobre si mesmas. */
+  const [anuncios, setAnuncios] = useState<Anuncio[]>([])
+
+  useEffect(() => usePartida.getState().transporte.ouvirPresenca(setAnuncios), [])
   // Contador só para reentrar no efeito quando uma apuração termina: envios que
   // chegaram enquanto ela rodava são recusados pelo guard de "em curso", e sem
   // isto ninguém voltaria para buscá-los.
@@ -225,6 +230,15 @@ export default function Host() {
   }, [p.fase, p.indice, p.envios, trilha, api, julgue, ciclo])
 
   const origem = location.origin
+
+  // Só conta quem está na sala agora: anúncio de agente que saiu não deve
+  // inflar nem derrubar a conta que o host usa para decidir se libera.
+  const naSala = anuncios.filter((a) => p.agentes.some((x) => x.id === a.id))
+  const prontos = naSala.filter((a) => a.estado === 'pronto')
+  const checando = naSala.filter((a) => a.estado === 'checando')
+  const falharam = naSala.filter((a) => a.estado === 'falhou')
+  const calados = p.agentes.filter((x) => !naSala.some((a) => a.id === x.id))
+
   const oc = p.vitrine[p.indice]
   const desta = p.envios.filter((e) => e.key === oc?.key)
   const aprovados = desta.filter((e) => e.aprovado === true).length
@@ -375,6 +389,56 @@ export default function Host() {
               <div className="stat"><span className="lbl">Aprovados</span><b>{aprovados}</b></div>
               <div className="stat"><span className="lbl">Marcas</span><b>{p.marcas.filter((m) => m === true).length}/6</b></div>
             </div>
+
+            {/*
+              A checagem das máquinas, no saguão.
+
+              É o único ensaio possível com os computadores da turma: eles só
+              existem na aula. Enquanto os agentes digitam o nick, cada máquina
+              baixa o Python e bate na API, e aqui aparece quantas passaram —
+              com nome e motivo das que não. Depois de liberada a primeira
+              ocorrência isto sai da tela: já não há o que fazer com a
+              informação, e o espaço vale mais para a apuração.
+            */}
+            {p.fase === 'lobby' && !!p.agentes.length && (
+              <div className="card">
+                <span className="lbl">Máquinas da turma</span>
+                <p className="muted" style={{ margin: '6px 0 0' }}>
+                  <b style={{ color: prontos.length === p.agentes.length ? 'var(--gold)' : undefined }}>
+                    {prontos.length} de {p.agentes.length}
+                  </b>{' '}
+                  {/* A concordância segue o total, não o acerto: "1 de 3
+                      máquina pronta" é o tipo de detalhe que faz a tela
+                      parecer feita às pressas. */}
+                  {p.agentes.length === 1 ? 'máquina pronta' : 'máquinas prontas'}
+                  {!!checando.length && ` · ${checando.length} checando`}
+                  {!!falharam.length && ` · ${falharam.length} com problema`}
+                </p>
+                {!!falharam.length && (
+                  <ul className="falhas">
+                    {falharam.map((a) => (
+                      <li key={a.id}>
+                        <b>{p.agentes.find((x) => x.id === a.id)?.nick ?? a.nick}</b> — {a.detalhe ?? 'não deu'}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!falharam.length && !checando.length && prontos.length === p.agentes.length && (
+                  <p className="muted" style={{ margin: '6px 0 0' }}>
+                    Todas rodaram Python e alcançaram a API. Pode liberar.
+                  </p>
+                )}
+                {/* Agente que entrou e não anunciou nada: aba velha, ou presença
+                    que não subiu. Não é problema da máquina dele, mas quem
+                    conduz precisa saber que a conta não fecha. */}
+                {!!calados.length && (
+                  <p className="muted" style={{ margin: '6px 0 0' }}>
+                    {calados.length} sem resposta ({calados.map((a) => a.nick).join(', ')}) — pedir para recarregar o
+                    link.
+                  </p>
+                )}
+              </div>
+            )}
 
             {p.fase !== 'lobby' && !!desta.length && (
               <div className="card">

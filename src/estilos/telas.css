@@ -264,3 +264,15 @@
   background:rgba(199,154,46,.08);color:var(--gold);font-size:.92rem}
 .recado{padding:9px 13px;border-left:2px solid var(--crimson-hot);
   background:rgba(214,40,40,.1);color:var(--bone);font-size:.94rem;white-space:pre-wrap}
+
+/* Máquinas que não passaram na checagem do saguão: nome e motivo, para quem
+   conduz resolver antes de liberar a ocorrência. */
+.falhas{margin:8px 0 0;padding-left:18px;color:var(--bone);font-size:.93rem}
+.falhas li{margin:3px 0}
+.falhas b{color:var(--crimson-hot)}
+
+/* Aviso de máquina com problema: atravessa qualquer tela do agente, porque no
+   saguão ele está lendo o briefing e um aviso escondido não é um aviso. */
+.tarja-maquina{position:fixed;left:0;right:0;bottom:0;z-index:50;
+  padding:10px 16px;text-align:center;font-size:.92rem;color:var(--bone);
+  background:rgba(214,40,40,.92);border-top:1px solid var(--crimson-hot)}

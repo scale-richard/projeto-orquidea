@@ -3,6 +3,26 @@ import type { Partida, Ocorrencia, Fase, Marca } from './partida'
 export type Veredito = { agenteId: string; aprovado: boolean; pontos: number; parecer: string }
 
 /**
+ * O que a máquina de cada agente diz sobre si mesma, no saguão.
+ *
+ * Não dá para ensaiar com cinquenta computadores antes do dia: eles só existem
+ * na aula. Então a checagem vive dentro da versão final e acontece sozinha
+ * enquanto a turma digita o nick — Python de pé, API respondendo. Quem conduz
+ * lê "47 de 50 prontos" antes de liberar a primeira ocorrência, que é o último
+ * momento em que ainda dá para agir.
+ *
+ * Isto não passa pelo banco: é presença de Realtime, que morre com a aba. Não
+ * é dado da partida, é o estado de uma máquina agora.
+ */
+export type Anuncio = {
+  id: string
+  nick: string
+  estado: 'checando' | 'pronto' | 'falhou'
+  /** O que falhou, em uma linha, para o host saber o que fazer. */
+  detalhe?: string
+}
+
+/**
  * O jogo não sabe por onde a partida trafega. Duas implementações:
  *
  * - local: localStorage + BroadcastChannel. Abas do mesmo navegador, sem
@@ -82,4 +102,10 @@ export type Transporte = {
 
   /** Avisa quando qualquer parte da partida mudou. */
   ouvir: (aoMudar: (p: Partida) => void) => () => void
+
+  /** Aluno: conta como está a máquina dele. Falhar aqui não atrapalha o jogo. */
+  anunciar: (a: Anuncio) => Promise<void>
+
+  /** Host: acompanha o que as máquinas da turma estão dizendo. */
+  ouvirPresenca: (aoMudar: (lista: Anuncio[]) => void) => () => void
 }

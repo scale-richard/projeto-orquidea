@@ -1,5 +1,5 @@
 import { sb, sessaoAnonima } from '../supabase'
-import type { Transporte, Veredito } from './transporte'
+import type { Transporte, Veredito, Anuncio } from './transporte'
 import { VAZIA, codigoNovo, type Partida, type Ocorrencia, type Marca } from './partida'
 
 /**
@@ -158,14 +158,44 @@ function avisar() {
   }, espera)
 }
 
+/**
+ * A checagem das máquinas anda pelo mesmo canal da sala, como presença.
+ *
+ * Presença é o lugar certo: o que interessa é o estado de uma máquina agora, e
+ * ele morre junto com a aba — nada disso deveria sobrar numa tabela depois da
+ * aula, nem exigir política de escrita nova só para o aluno dizer "estou de
+ * pé". E por não ser dado da partida, se isto falhar inteiro o jogo não sente.
+ */
+const ouvintesPresenca = new Set<(l: Anuncio[]) => void>()
+let meuAnuncio: Anuncio | null = null
+
+function difundirPresenca(canal: ReturnType<typeof sb.channel>) {
+  if (!ouvintesPresenca.size) return
+  // Uma máquina pode aparecer em mais de uma chave (reconexão, duas abas): o
+  // id do agente é quem manda, e o último anúncio dele é o que vale.
+  const porId = new Map<string, Anuncio>()
+  for (const metas of Object.values(canal.presenceState() as Record<string, Anuncio[]>)) {
+    for (const m of metas) if (m?.id) porId.set(m.id, m)
+  }
+  const lista = [...porId.values()]
+  ouvintesPresenca.forEach((ao) => ao(lista))
+}
+
 function acompanhar(id: string) {
   if (inscricao) void sb.removeChannel(inscricao)
-  inscricao = sb
-    .channel(`sala:${id}`)
+  const canal = sb.channel(`sala:${id}`)
+  inscricao = canal
     .on('postgres_changes', { event: '*', schema: 'public', table: 'salas', filter: `id=eq.${id}` }, avisar)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'agentes', filter: `sala_id=eq.${id}` }, avisar)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'envios', filter: `sala_id=eq.${id}` }, avisar)
-    .subscribe()
+    .on('presence', { event: 'sync' }, () => difundirPresenca(canal))
+    .subscribe((estado) => {
+      if (estado !== 'SUBSCRIBED') return
+      difundirPresenca(canal)
+      // O anúncio pode ter sido feito antes de o canal subir — o aluno se
+      // identifica e a checagem começa na hora, sem esperar o Realtime.
+      if (meuAnuncio) void canal.track(meuAnuncio).catch(() => {})
+    })
 }
 
 export const transporteSupabase: Transporte = {
@@ -211,7 +241,7 @@ export const transporteSupabase: Transporte = {
   },
 
   async entrarNaSala(codigo, nick, avatar) {
-    await sessaoAnonima(nick)
+    await sessaoAnonima()
     const u = (await sb.auth.getUser()).data.user
     if (!u) return null
 
@@ -369,6 +399,25 @@ export const transporteSupabase: Transporte = {
     if (salaId && !inscricao) acompanhar(salaId)
     return () => {
       ouvintes.delete(aoMudar)
+    }
+  },
+
+  async anunciar(a) {
+    meuAnuncio = a
+    if (!inscricao) return
+    try {
+      await inscricao.track(a)
+    } catch {
+      /* canal ainda subindo: o subscribe reenvia */
+    }
+  },
+
+  ouvirPresenca(aoMudar) {
+    ouvintesPresenca.add(aoMudar)
+    if (salaId && !inscricao) acompanhar(salaId)
+    if (inscricao) difundirPresenca(inscricao)
+    return () => {
+      ouvintesPresenca.delete(aoMudar)
     }
   },
 }
