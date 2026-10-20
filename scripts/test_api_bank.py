@@ -9,9 +9,13 @@ Para cada desafio, roda no navegador (mesmo motor que o aluno usa) e verifica:
   - tentativas de burla são BARRADAS          (burlas.py)
   - os exemplos batem com o gabarito
 
+Roda contra o motor da v1 (`legado/index.html`), que executa o mesmo `engine.py`
+e serve de segunda opinião sobre o dossiê atual, em `src/dados/desafios.json`.
+Para a pilha nova, a tela equivalente é `/diag`.
+
 Pré-requisitos (dois servidores locais):
-    node api/server.js &                       # API em :8899
-    (cd app && python3 -m http.server 8766) &  # app em :8766
+    node scripts/api-local.js &                   # Arquivo da Ordem em :8899
+    python3 -m http.server 8766 -d legado &       # a v1 em :8766
     python3 scripts/test_api_bank.py
 """
 import asyncio, json, pathlib, sys
@@ -19,6 +23,11 @@ from playwright.async_api import async_playwright
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent / 'src' / 'dados'
 APP = 'http://localhost:8766/index.html?demo'
+
+# O dossiê guarda `base: "/api"`, que em produção é a função serverless do mesmo
+# domínio. Aqui a página vem da :8766 e a API está na :8899, e o XHR dentro do
+# worker não resolve caminho relativo — então a suíte usa o endereço absoluto.
+BASE = 'http://localhost:8899/api'
 
 ALTERNATIVAS = {
     'A1': 'def contar_ocorrencias(api, token):\n'
@@ -99,7 +108,7 @@ async def main():
         for d in banco['desafios']:
             spec = {k: d[k] for k in ('fn', 'gabarito', 'casos') if k in d}
             spec.update(modo='api', limites=d.get('limites', {}), intervalo_s=d.get('intervalo_s', 0),
-                        base=banco['api']['base'], token=banco['api']['token'])
+                        base=BASE, token=banco['api']['token'])
             res = await pg.evaluate("""async ([spec, quebrado, gab, alt, burla, exemplos]) => {
               const out = {};
               out.quebrado = await Runner.run('validate', quebrado, spec, 90000);

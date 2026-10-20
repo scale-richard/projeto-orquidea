@@ -1,3 +1,5 @@
+-- ARQUIVO DA v1, guardado com o resto do legado. NAO rode no projeto atual:
+-- o esquema em uso e supabase/schema.sql (salas, agentes, envios).
 -- Caça ao Bug GC v2 — colar inteiro no SQL Editor do projeto caca-ao-bug-gc e clicar em Run
 -- (se já tiver rodado a v1, rode antes o bloco de limpeza no fim deste arquivo)
 

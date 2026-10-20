@@ -1,0 +1,232 @@
+# Decisões
+
+As escolhas que custaram medição, e o que foi medido antes de decidir. Cada uma está no
+código com o comentário correspondente; aqui está o raciocínio inteiro.
+
+---
+
+## 1. O gabarito nunca sai do navegador de quem conduz
+
+**Contexto.** Requisito do professor desde o primeiro dia: nenhum aluno encontra resposta no
+código-fonte ou nos diretórios. Uma turma de cinquenta tem sempre alguém que abre o DevTools.
+
+**Decisão.** O dossiê com os gabaritos não entra no build. Fica em `src/dados/`, e quem
+conduz o carrega por um seletor de arquivo. A sala nasce com as ocorrências em forma de
+talão; o enunciado de cada uma só é publicado quando ela abre. O julgamento roda no
+navegador de quem conduz, que é o único lugar onde o gabarito existe.
+
+**Medição.** Em produção: nenhuma string de gabarito, nenhum `desafios.json`, nenhum
+`legado/` e nenhum sourcemap chegam ao cliente. Com dois agentes na mesma sala, cada um lê
+exatamente um envio — o dele.
+
+**Consequência aceita.** Quem conduz precisa carregar o arquivo uma vez por navegador, e a
+tela de carregamento do dossiê é a primeira coisa que ele vê. É o preço do requisito, e ele
+é cobrado de uma pessoa, não de cinquenta.
+
+---
+
+## 2. Validação por comportamento, nunca por texto
+
+**Contexto.** Comparar o código do aluno com o gabarito reprova quem resolveu de outro jeito
+— e o objetivo da aula é justamente que existam outros jeitos.
+
+**Decisão.** O código do agente e o gabarito rodam contra a mesma bateria de casos ocultos e
+os resultados são comparados. Além do resultado, o julgamento olha o meio: conta as chamadas
+à API e reprova quem fez menos que o mínimo ou mais que o máximo.
+
+**Medição.** As seis ocorrências foram jogadas de ponta a ponta, com o gabarito e com o
+código quebrado original: todas selaram e falharam como deviam, sem erro de JavaScript.
+Soluções escritas de outro jeito passam; a burla de A4 (`limite=999`) reprova.
+
+---
+
+## 3. Transporte por intenção, não por publicação
+
+**Contexto.** A primeira versão publicava o estado inteiro da partida num canal. Funciona em
+abas do mesmo navegador e é indefensável entre máquinas: qualquer cliente pode escrever
+qualquer coisa.
+
+**Decisão.** A interface do transporte tem verbos — `abrirSala`, `entrarNaSala`,
+`mudarFase`, `selar`, `julgar` — e não um `publique este objeto`. Cada verbo vira uma escrita
+que o banco autoriza por política: o agente só insere o próprio envio, com zero ponto; só
+quem conduz muda a fase e grava parecer.
+
+**Consequência.** Se este código tiver um defeito, o pior que acontece é a tela errar. O
+banco não deixa passar.
+
+---
+
+## 4. O Python vem do nosso domínio — e com três tentativas
+
+**Contexto.** O Pyodide era buscado no `cdn.jsdelivr.net` ao vivo: 12 MB por agente,
+cinquenta ao mesmo tempo, e uma rede corporativa que bloqueie o CDN derruba a aula sem nada
+do nosso lado estar errado.
+
+**Decisão.** O `prebuild` baixa os cinco arquivos do núcleo e o worker carrega do mesmo
+domínio. A dependência externa passa a existir só na publicação: se o download falhar, falha
+o deploy, não a aula.
+
+**O que a publicação revelou.** A borda da Vercel devolveu **502 num arquivo frio**
+(`python_stdlib.zip`), a biblioteca padrão não instalou e o runtime abortou **sem rejeitar
+promessa nenhuma** — o agente ficava noventa segundos olhando uma tela parada antes de
+qualquer aviso, sem como recuperar além de recarregar a página.
+
+**Decisão corrigida.** Três tentativas: nosso domínio, nosso domínio de novo (a borda
+esquenta na segunda) e o CDN como plano B. O CDN volta como plano B e não como plano A
+porque as duas formas de falhar são opostas — a rede do evento pode bloquear o jsdelivr, a
+nossa borda pode falhar num arquivo frio, e nenhuma das duas acontece nas duas ao mesmo
+tempo. Cada tentativa importa o módulo com consulta própria, porque `import()` guarda módulo
+por URL e reaproveitar o módulo de um runtime que abortou é tentar a mesma falha de novo.
+Prazo de 60 s em cada uma, porque abortar não rejeita promessa.
+
+**Medição** (com 502 injetado só no navegador do agente):
+
+| Cenário | Antes | Depois |
+|---|---|---|
+| um 502 | morria em silêncio | recupera em 6 s |
+| dois 502 | morria em silêncio | cai no CDN, 4 s |
+| tudo falha | 90 s de silêncio | avisa em 3 s, com instrução |
+
+---
+
+## 5. Os 12 MB baixam no saguão, não no primeiro clique
+
+**Contexto.** O primeiro *testar evidências* gastava meio minuto do tempo da ocorrência, com
+o cronômetro correndo e a tela parada.
+
+**Decisão.** O download começa quando o agente se identifica, ainda no saguão, onde ninguém
+está sendo cronometrado.
+
+**Medição.** Primeiro teste: ~30 s → **0,8 s** local, **1,3 s** em produção. Com brotli, cada
+agente baixa ~5,5 MB (a Vercel comprime o wasm de 8,6 para 2,8 MB) — cerca de 275 MB para a
+turma inteira, agora concentrados no saguão.
+
+---
+
+## 6. Cache determinístico das respostas da API
+
+**Contexto.** A4 com 50 agentes significa o navegador de quem conduz fazendo ~30 chamadas por
+agente. Em produção, cada chamada leva 0,29 s.
+
+**Decisão.** A API é determinística por construção (gerador de semente fixa), então
+`engine.py` guarda `(url, auth) → resposta` dentro de uma validação.
+
+**Medição.** 0,29 s por chamada contra 0,0006 s em cache. O julgamento de A4 para 50 agentes
+caiu de **~9 minutos de silêncio para 18 segundos**.
+
+---
+
+## 7. O código do agente tolera o formato, não só a lógica
+
+**Contexto.** Um colega testou o projeto escrevendo código com espaçamentos diferentes e o
+projeto não rodou. Linha em branco a mais não quebra — isso foi verificado no Python puro e
+no navegador. **Colar** quebra.
+
+**Decisão.** Antes de compilar, o código passa por camadas, cada uma só aplicada se a
+anterior não compilou: original → caracteres invisíveis (espaço não separável, espaço fino,
+BOM) → aspas e traços tipográficos → tabulação normalizada. E o que foi ajustado é contado ao
+agente, senão ele não entende por que o arquivo "passou a funcionar sozinho" e repete a
+colagem na ocorrência seguinte.
+
+**Armadilha encontrada no caminho.** A primeira correção passou nos testes e falhou no
+julgamento: o ramo de API do `validar` tinha indentação diferente e não recebeu o
+tratamento. Código colado passava no teste e reprovava na hora que valia.
+
+---
+
+## 8. O telão escala por uma unidade própria
+
+**Contexto.** Tudo era dimensionado em `vw`. Num monitor largo e baixo, a tela do telão não
+cabia — e ninguém descobre isso antes de ligar o projetor.
+
+**Decisão.** Uma unidade só, `--u: min(1vw, 1.78vh)`, e 37 valores convertidos para
+`calc(var(--u) * N)`.
+
+**Medição.** Conferido em seis resoluções, de 1366×768 a 3440×1440, sem rolagem.
+
+---
+
+## 9. A fila de credenciais, e o limite que quase derrubou a aula
+
+**Contexto.** Descoberto testando a checagem do saguão: o Supabase limita
+`signInAnonymously` a **30 por hora, por IP**, e os cinquenta agentes saem todos pelo mesmo
+IP da Caldeira. Do trigésimo em diante, o clique em "entrar na operação" simplesmente não
+funcionava, sem nada na tela.
+
+**Por que nenhum teste pegaria.** As requisições deste ambiente saem por um proxy que troca
+de IP. O limite só apareceu porque a cota foi queimada criando 50 agentes de teste.
+
+**Decisão.** Três camadas: o limite sobe no painel do Supabase (1800/hora); o cliente entra
+numa fila com espera crescente e **sorteada** — cinquenta navegadores tentando de novo no
+mesmo segundo refazem a rajada que causou o problema; e a sessão guardada passa a ser
+reaproveitada.
+
+**Medição.** Com 429 injetado, o agente entra na segunda tentativa em 18 s e lê *"sua vez em
+9s"* enquanto espera. Depois de ~110 s de paciência, recebe uma instrução clara em vez de um
+botão parado. E um ensaio prévio custa **1 credencial por navegador** e, no dia, **zero** —
+verificado abrindo duas salas diferentes no mesmo navegador.
+
+---
+
+## 10. O saguão é o ensaio que não dava para fazer
+
+**Contexto.** *"Não tem como eu fazer teste real com os PCs de todo mundo se não na versão
+final."* Verdade: os cinquenta computadores só existem na aula.
+
+**Decisão.** A checagem mora na versão final e roda sozinha enquanto a turma digita o nick.
+Cada máquina baixa o Python, bate na API e anuncia o resultado por presença do Realtime —
+que morre com a aba, não suja o banco e não exige política de escrita nova.
+
+**Medição.** 50 agentes reais entraram no banco e anunciaram no canal (mediana 2,7 s, último
+5,1 s); o painel fechou a conta em 47/50 com os três problemáticos nomeados; liberar a
+ocorrência com 50 linhas na tela levou 2,6 s.
+
+---
+
+## 11. O rascunho do agente sobrevive ao F5
+
+**Contexto.** Um teste de recuperação mostrou que recarregar a página no meio da ocorrência
+devolvia o agente ao código quebrado original — com o cronômetro correndo e cinco minutos de
+raciocínio perdidos.
+
+**Decisão.** O código digitado é guardado por ocorrência, com escrita adiada em 400 ms, e
+rascunho de sala encerrada é varrido — numa máquina de laboratório, aula após aula, isso
+acumularia.
+
+---
+
+## 12. Quem fecha a ocorrência é quem conduz, não o relógio
+
+**Contexto.** O banco recusava o envio um segundo depois do fim do tempo, com a ocorrência
+ainda aberta na tela do agente.
+
+**Decisão.** A trava passou a ser a fase, que só quem conduz muda. Enquanto a fase for
+`ocorrencia`, o envio entra — dar trinta segundos de misericórdia vira uma decisão de sala
+de aula, não do cronômetro. E o selo que falha passou a dizer **por que**: uma recusa
+engolida fazia o agente clicar sem entender se tinha enviado.
+
+---
+
+## 13. Colar sai, digitar fica
+
+**Contexto.** A resposta pronta circulando no chat da turma.
+
+**Decisão.** O terminal recusa colar, copiar, recortar e arrastar. É um limite de sala de
+aula, não uma garantia: quem souber abrir o DevTools contorna em dez segundos. Serve para
+que a resposta não circule por acidente e para que o esforço de colar seja maior que o de
+pensar.
+
+---
+
+## 14. Sem e-mail, sem cadastro, sem senha
+
+**Contexto.** *"Não é mais fácil só fazermos que nem o Mentimeter? Eu crio a sala e mando o
+link, os agentes só colocam o nick."*
+
+**Decisão.** Sessão anônima para todo mundo. Ela não existe para "logar": existe para dar a
+cada aba um `auth.uid()` próprio, que é o que separa um agente do outro no banco. O link já
+leva o código da sala; o agente escolhe um nick e entra.
+
+**Consequência conhecida.** A condução vive naquela sessão — limpar os dados do navegador no
+meio da aula custa a sala. Por isso *nova sala* pede dois cliques quando já há agentes em
+campo.
