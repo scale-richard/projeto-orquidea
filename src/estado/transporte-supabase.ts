@@ -67,6 +67,9 @@ type LinhaEnvio = {
   parecer: string | null
 }
 
+/** O que `resumo_envios` devolve: quem selou, onde, e se passou. Sem código. */
+type LinhaResumo = { agente_id: string; desafio_key: string; aprovado: boolean | null }
+
 /**
  * Monta a partida a partir das três tabelas.
  *
@@ -75,13 +78,25 @@ type LinhaEnvio = {
  * host recebe a lista inteira para julgar.
  */
 async function montar(id: string): Promise<Partida | null> {
-  const [sala, agentes, envios] = await Promise.all([
+  const [sala, agentes, envios, resumo] = await Promise.all([
     sb.from('salas').select('*').eq('id', id).maybeSingle(),
     sb.from('agentes').select('id, nick, avatar, pontos').eq('sala_id', id),
     sb
       .from('envios')
       .select('agente_id, desafio_key, codigo, segundos, aprovado, pontos, parecer')
       .eq('sala_id', id),
+    /**
+     * Quem selou, sem o que foi selado.
+     *
+     * O RLS só deixa o agente ler o próprio envio e o host ler todos — é o que
+     * impede a cola. O telão não é nenhum dos dois, então ele lia zero e o
+     * projetor mostrava "0 de 0" com a turma inteira selando: a barra que
+     * deveria criar a tensão da ocorrência ficava morta a aula toda.
+     *
+     * A função devolve só o esqueleto (quem, qual ocorrência, passou ou não).
+     * Código e parecer continuam fechados, que é o que precisa ficar fechado.
+     */
+    sb.rpc('resumo_envios', { p_sala: id }),
   ])
   const s = sala.data as LinhaSala | null
   if (!s) return null
@@ -100,15 +115,35 @@ async function montar(id: string): Promise<Partida | null> {
       avatar: a.avatar,
       pontos: a.pontos,
     })),
-    envios: ((envios.data ?? []) as LinhaEnvio[]).map((e) => ({
-      agenteId: e.agente_id,
-      key: e.desafio_key,
-      codigo: e.codigo,
-      segundos: e.segundos,
-      aprovado: e.aprovado,
-      pontos: e.pontos ?? 0,
-      parecer: e.parecer ?? '',
-    })),
+    // O esqueleto primeiro, o envio de verdade por cima: quem enxerga o
+    // próprio código (o agente) ou todos (o host) não perde nada, e quem não
+    // enxerga nenhum (o telão) passa a saber que o envio existe.
+    envios: (() => {
+      const por = new Map<string, Partida['envios'][number]>()
+      for (const r of (resumo.data ?? []) as LinhaResumo[]) {
+        por.set(`${r.desafio_key}|${r.agente_id}`, {
+          agenteId: r.agente_id,
+          key: r.desafio_key,
+          codigo: '',
+          segundos: 0,
+          aprovado: r.aprovado,
+          pontos: 0,
+          parecer: '',
+        })
+      }
+      for (const e of (envios.data ?? []) as LinhaEnvio[]) {
+        por.set(`${e.desafio_key}|${e.agente_id}`, {
+          agenteId: e.agente_id,
+          key: e.desafio_key,
+          codigo: e.codigo,
+          segundos: e.segundos,
+          aprovado: e.aprovado,
+          pontos: e.pontos ?? 0,
+          parecer: e.parecer ?? '',
+        })
+      }
+      return [...por.values()]
+    })(),
   }
 }
 

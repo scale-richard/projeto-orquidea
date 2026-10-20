@@ -39,6 +39,14 @@ by itself, before the first case opens.
 
 ![A case in progress](docs/img/agente-evidencias.png)
 
+The projector carries the room: the 3D ritual hall while the class arrives, the
+hourglass and the sealed-files bar during a case, the leaderboard between cases,
+and the final ritual once all six marks are sealed.
+
+| | |
+|---|---|
+| ![Leaderboard](docs/img/telao-quadro.png) | ![Final ritual](docs/img/telao-ritual.png) |
+
 ## How grading works
 
 No text comparison. When time is up, the instructor's browser runs **each student's code**

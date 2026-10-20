@@ -24,6 +24,21 @@ export default function Telao() {
     if (codigo) void usePartida.getState().espelhe(codigo)
   }, [codigo])
 
+  /**
+   * Durante a ocorrência, o telão relê a sala sozinho.
+   *
+   * O Realtime também passa pelo RLS: como o telão não pode ler envios, ele
+   * nunca é avisado de uma selagem e o contador de arquivos selados ficava
+   * parado em zero até a fase virar — justo a barra que deveria mostrar a
+   * turma entregando. Reler de três em três segundos é barato (é uma tela só)
+   * e devolve o movimento para o projetor.
+   */
+  useEffect(() => {
+    if (!codigo || (p.fase !== 'ocorrencia' && p.fase !== 'parecer')) return
+    const t = setInterval(() => void usePartida.getState().espelhe(codigo), 3000)
+    return () => clearInterval(t)
+  }, [codigo, p.fase])
+
   useEffect(() => definirPadrao(false), [])
 
   useEffect(() => {

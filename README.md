@@ -68,9 +68,14 @@ possível — e ele acontece sozinho, antes de a primeira ocorrência abrir.
 
 ### O agente — `/`
 
-Entra pelo link ou pelo código, escolhe um nick, lê um briefing curto e cai na
-ocorrência: o registro em 3D à esquerda, o terminal Python à direita, a ampulheta
-correndo.
+Na primeira vez que abre o link, o terminal da Ordem se apresenta: o selo fecha
+marca a marca enquanto a conexão é estabelecida.
+
+![A abertura](docs/img/abertura.gif)
+
+Depois disso é entrar pelo link ou pelo código, escolher um nick, ler um briefing
+curto e cair na ocorrência: o registro em 3D à esquerda, o terminal Python à
+direita, a ampulheta correndo.
 
 ![A ocorrência aberta](docs/img/agente-ocorrencia.png)
 
@@ -81,14 +86,28 @@ inteiro — status, URL e corpo formatado. É a diferença entre adivinhar e dep
 
 ### O telão — `/telao/CODIGO`
 
-A sala do ritual em 3D, a ampulheta, os selos das seis ocorrências e o quadro de
-agentes. Abre em qualquer máquina, não só na de quem conduz.
+A sala do ritual em 3D gira no saguão enquanto a turma chega, com o código da
+operação e os nomes de quem já entrou. Abre em qualquer máquina, não só na de
+quem conduz.
 
-![O telão durante a ocorrência](docs/img/telao-ocorrencia.gif)
+![O saguão no telão](docs/img/telao-saguao.gif)
 
-E o quadro, quando o parecer sai:
+Durante a ocorrência, a ampulheta corre e a barra de arquivos selados enche
+conforme a turma entrega:
+
+![O telão durante a ocorrência](docs/img/telao-ocorrencia.png)
+
+Quando o tempo fecha, o parecer: quantos selaram a marca, quem passou e quem não.
+
+![O parecer da Ordem](docs/img/telao-parecer.png)
+
+E o quadro de agentes, com as patentes subindo a cada ocorrência:
 
 ![O quadro de agentes](docs/img/telao-quadro.gif)
+
+No fim das seis, o ritual — o selo completo e a orquídea abrindo:
+
+![O ritual final](docs/img/telao-ritual.gif)
 
 ### A jornada do agente
 

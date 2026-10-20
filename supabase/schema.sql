@@ -1,12 +1,19 @@
--- Projeto Orquídea — schema v2
+-- Projeto Orquídea — schema
 --
--- Diferença central para a v1: aqui existe identidade. O aluno entra com
--- signInAnonymously() e o host com magic link, então toda política é escrita
+-- Diferença central para a v1: aqui existe identidade. Agente e host entram
+-- com signInAnonymously() — ninguém digita e-mail —, e toda política é escrita
 -- em cima de auth.uid(). Na v1 não havia sessão, e por isso as escritas
--- passavam por RPCs SECURITY DEFINER que confiavam num token no corpo —
+-- passavam por RPCs SECURITY DEFINER que confiavam num token no corpo:
 -- qualquer aba conseguia escrever como qualquer agente. Isso acabou.
 --
 -- Aplicar no SQL Editor do projeto. É idempotente.
+--
+-- Nota para o projeto que já está no ar: ele foi migrado em pedaços e carrega
+-- políticas vestigiais que este arquivo não recria — uma tabela `hosts` com
+-- lista de permissão (de quando conduzir exigia cadastro), um `salas_host_cria`
+-- que a consultava, e um `envios_sela` com trava de relógio. Todas foram
+-- neutralizadas por políticas permissivas ao lado, porque política de INSERT
+-- soma com OR; o comportamento é o deste arquivo. Instalação nova sai limpa.
 
 -- ───────────────────────────── tabelas ─────────────────────────────
 
@@ -112,8 +119,13 @@ create policy salas_host_apaga on public.salas
 
 -- Todo mundo na sala vê os agentes: é o que alimenta o quadro e o pódio.
 drop policy if exists agentes_visiveis on public.agentes;
+-- O telão é uma terceira sessão: não é agente nem host. Enquanto esta política
+-- exigia estar na sala, ele lia zero agentes e o projetor subia o quadro vazio
+-- em qualquer máquina que não fosse a de quem conduz — na máquina dele a sessão
+-- é a mesma, e por isso passou despercebido. Nick, avatar e pontos são o que
+-- vai para o telão na frente da turma: a regra é a mesma de `salas`.
 create policy agentes_visiveis on public.agentes
-  for select using (esta_na_sala(sala_id) or e_host_da_sala(sala_id));
+  for select using (auth.uid() is not null);
 
 -- O agente enxerga a própria linha sem consultar nada. Parece redundante com a
 -- política acima, e não é: `esta_na_sala()` é stable, roda no snapshot do início
@@ -148,6 +160,12 @@ create policy envios_proprio on public.envios
 
 -- Envia só o seu, só da ocorrência aberta, e só enquanto o tempo corre.
 drop policy if exists envios_sela on public.envios;
+-- Quem fecha a ocorrência é quem conduz, não o relógio.
+--
+-- A versão anterior desta política exigia `now() <= termina_em + 3s`, e o banco
+-- recusava o envio um segundo depois do fim do tempo — com a ocorrência ainda
+-- aberta na tela do agente e quem conduz querendo dar os trinta segundos de
+-- misericórdia. A trava passou a ser a fase, que só o host muda.
 create policy envios_sela on public.envios
   for insert with check (
     agente_id = auth.uid()
@@ -156,7 +174,6 @@ create policy envios_sela on public.envios
       where s.id = sala_id
         and s.fase = 'ocorrencia'
         and s.vitrine -> s.indice ->> 'key' = envios.desafio_key
-        and (s.termina_em is null or now() <= s.termina_em + interval '3 seconds')
     )
   );
 
@@ -191,6 +208,28 @@ begin
 end $$;
 
 -- Realtime respeita RLS: o aluno não recebe o código dos outros no WebSocket.
+-- ───────────────────────── resumo para o telão ─────────────────────────
+--
+-- O telão não é agente nem host, então o RLS esconde os envios dele e o
+-- contador do projetor ficava em "0 de 0" com a turma inteira selando — a
+-- barra que cria a tensão da ocorrência ficava morta a aula toda.
+--
+-- Esta função devolve só o esqueleto: quem selou, em qual ocorrência e se
+-- passou. Código e parecer continuam fechados, que é o que precisa ficar.
+create or replace function public.resumo_envios(p_sala uuid)
+returns table (agente_id uuid, desafio_key text, aprovado boolean)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select e.agente_id, e.desafio_key, e.aprovado
+  from public.envios e
+  where e.sala_id = p_sala;
+$$;
+
+grant execute on function public.resumo_envios(uuid) to anon, authenticated;
+
 alter table public.salas   replica identity full;
 alter table public.agentes replica identity full;
 alter table public.envios  replica identity full;

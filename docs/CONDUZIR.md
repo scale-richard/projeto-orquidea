@@ -83,6 +83,14 @@ Os códigos e os pareceres ficam na sua tela, por agente:
 
 ![Os pareceres](img/host-pareceres.png)
 
+Entre uma ocorrência e outra, o quadro sobe no telão com as patentes de cada um:
+
+![O quadro de agentes](img/telao-quadro.png)
+
+E, depois da sexta, o ritual fecha a operação:
+
+![O ritual final](img/telao-ritual.png)
+
 **O tempo não trava o envio; você trava.** Enquanto você não clicar em *encerrar o tempo*, o
 agente ainda consegue selar, mesmo com a ampulheta zerada. Isso é de propósito: dar os
 trinta segundos de misericórdia é uma decisão sua, não do relógio.

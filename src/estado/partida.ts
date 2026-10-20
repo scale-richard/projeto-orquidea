@@ -282,9 +282,19 @@ export const usePartida = create<Loja>((set, get) => ({
     if (e.fase === 'parecer') {
       const oc = e.vitrine[e.indice]
       const desta = e.envios.filter((x) => x.key === oc?.key)
+      // Envio ainda sem parecer significa que o julgamento não voltou do banco.
+      // Sem esta checagem, avançar nesse instante lia todo mundo como reprovado
+      // e carimbava 'falhou' numa ocorrência que a turma tinha resolvido — no
+      // telão, na frente de todos. A tela do host trava o botão enquanto isso
+      // acontece; aqui é o cinto de segurança.
+      const pendente = desta.some((x) => x.aprovado === null)
       const marcas = [...e.marcas]
       // a marca sela se alguém da turma resolveu; ninguém resolveu, ela falha
-      marcas[e.indice] = desta.some((x) => x.aprovado) ? true : desta.length ? 'falhou' : null
+      marcas[e.indice] = desta.some((x) => x.aprovado)
+        ? true
+        : desta.length && !pendente
+          ? 'falhou'
+          : (e.marcas[e.indice] ?? null)
       return t.mudarFase({ fase: 'quadro', indice: e.indice, terminaEm: null, marcas })
     }
     if (e.fase === 'quadro') {

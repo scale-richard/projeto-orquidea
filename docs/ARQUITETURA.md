@@ -233,6 +233,12 @@ registro e a ampulheta (agente), e o gancho que liga as cenas ao React. São cen
 imperativas, com `@ts-nocheck` — o acoplamento com a API do three não ganha nada sendo
 tipado aqui.
 
+A abertura é outra coisa: um canvas de 72 pixels de lado, desenhado pequeno e
+ampliado, onde o selo fecha uma marca por linha do terminal — o progresso é o
+selo, não uma barra.
+
+![A abertura](img/abertura.png)
+
 A estética de pixel vem de renderizar numa resolução interna baixa e deixar o navegador
 ampliar com `image-rendering: pixelated`. A ampulheta substituiu o cronômetro em anel
 porque o brilho do anel vazava para fora; a areia é derivada de três constantes

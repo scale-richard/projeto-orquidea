@@ -230,3 +230,61 @@ leva o código da sala; o agente escolhe um nick e entra.
 **Consequência conhecida.** A condução vive naquela sessão — limpar os dados do navegador no
 meio da aula custa a sala. Por isso *nova sala* pede dois cliques quando já há agentes em
 campo.
+
+---
+
+## 15. A marca que dizia "falhou" numa ocorrência resolvida
+
+**Contexto.** Entre gravar os pareceres no banco e recebê-los de volta pelo
+Realtime passam algumas centenas de milissegundos. Quem conduz avançando nesse
+intervalo lia a turma inteira como não julgada.
+
+**O que acontecia.** `avance()` calculava a marca a partir dos envios que
+estavam na memória naquele instante: nenhum aprovado ainda, logo `'falhou'`. Em
+três das seis ocorrências de um ensaio automatizado — que clica mais rápido que
+gente — o telão carimbou ✕ numa ocorrência que a turma tinha resolvido.
+
+**Decisão.** Duas camadas. A tela de quem conduz trava o botão enquanto houver
+envio sem parecer, e mostra "Apurando…" — a trava fica na função que o botão e o
+teclado chamam, porque o passador de slides manda espaço sem olhar para a tela.
+E `avance()` só carimba `'falhou'` quando todos os envios já foram julgados;
+com algum pendente, mantém a marca como está.
+
+**Medição.** Antes: 3 de 6 marcas erradas. Depois: as seis seladas, com o telão
+escrevendo "O selo está completo".
+
+---
+
+## 16. O telão era cego
+
+**Contexto.** O RLS fecha os envios para todo mundo que não seja o dono ou quem
+conduz — é o que impede a cola. O telão não é nenhum dos dois.
+
+**O que acontecia.** Na máquina de quem conduz o telão funcionava, porque ali a
+sessão é a mesma. Em qualquer outra máquina — que é justamente o caso que o
+`/telao/CODIGO` existe para resolver — ele lia zero agentes e zero envios:
+
+- a barra de arquivos selados ficava em **"0 de 0"** a ocorrência inteira;
+- a tela de parecer dizia **0 selaram, 0 falharam**;
+- o quadro de agentes subia **vazio**, sem nomes nem pontos;
+- o ritual final mostrava a sala sem ninguém.
+
+Três causas somadas: `agentes_visiveis` exigia estar na sala; `envios_proprio`
+fecha os envios; e o Realtime também passa pelo RLS, então nem o aviso de que
+algo mudou chegava.
+
+**Decisão.** Uma por causa. `agentes` passa a ser legível por qualquer sessão,
+como `salas` já era — nick, avatar e pontos são exatamente o que vai para o
+telão na frente da turma. Uma função `resumo_envios` devolve só o esqueleto dos
+envios (quem selou, em qual ocorrência, se passou), deixando código e parecer
+fechados, que é o que precisa ficar fechado. E o telão relê a sala de três em
+três segundos durante a ocorrência, já que o evento nunca chega.
+
+**Medição.** Antes: "ARQUIVOS SELADOS 0 de 0" com seis agentes selando. Depois:
+"6 de 6", com os nomes aparecendo conforme entregam, o parecer somando 3 e 3, e
+o quadro com as seis placas e barras.
+
+**O que isso diz sobre o teste.** Nenhum dos ensaios anteriores pegou porque
+todos abriam o telão na mesma sessão do host ou olhavam só se a tela desenhava.
+Só uma partida inteira, com o telão numa sessão de verdade e com gente
+pontuando, mostrou que os números eram todos zero.

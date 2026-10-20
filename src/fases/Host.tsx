@@ -133,17 +133,39 @@ export default function Host() {
     }
   }, [carregar, trilha.length])
 
+  /**
+   * A apuração ainda não terminou de voltar do banco.
+   *
+   * Entre gravar os pareceres e recebê-los de volta pelo Realtime passam
+   * algumas centenas de milissegundos. Avançar nesse intervalo lê a turma
+   * inteira como não julgada e carimba 'falhou' numa ocorrência que foi
+   * resolvida — no telão, na frente de todos. Aconteceu em três das seis
+   * ocorrências de um ensaio automatizado, que clica mais rápido que gente.
+   *
+   * A trava fica aqui, e não só no botão, porque o passador de slides manda
+   * espaço sem olhar para a tela.
+   */
+  const apurandoAinda =
+    p.fase === 'parecer' &&
+    (!!julgando ||
+      p.envios.some((e) => e.key === p.vitrine[p.indice]?.key && e.aprovado === null))
+
+  const seguir = useCallback(() => {
+    if (apurandoAinda) return
+    void avance()
+  }, [apurandoAinda, avance])
+
   // O passador de slides manda seta e espaço: é com ele que a aula é conduzida.
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowRight' && e.key !== ' ') return
       if (e.target instanceof HTMLElement && /input|textarea/i.test(e.target.tagName)) return
       e.preventDefault()
-      avance()
+      seguir()
     }
     addEventListener('keydown', tecla)
     return () => removeEventListener('keydown', tecla)
-  }, [avance])
+  }, [seguir])
 
   /**
    * O julgamento roda aqui, no navegador do host: é o único lugar onde o
@@ -375,7 +397,9 @@ export default function Host() {
               </div>
               {p.fase !== 'fim' && (
                 <div className="row">
-                  <button className="btn xl" onClick={avance}>{PROXIMO[p.fase]}</button>
+                  <button className="btn xl" onClick={seguir} disabled={apurandoAinda}>
+                    {apurandoAinda ? 'Apurando…' : PROXIMO[p.fase]}
+                  </button>
                   <span className="muted">
                     <span className="kbd">→</span> ou <span className="kbd">espaço</span>
                   </span>
