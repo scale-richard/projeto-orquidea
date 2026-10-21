@@ -9,3 +9,4 @@ dist/
 
 # o Pyodide e baixado pelo build (scripts/baixa-pyodide.mjs)
 public/pyodide/
+__pycache__/

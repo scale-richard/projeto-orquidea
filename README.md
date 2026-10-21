@@ -120,20 +120,22 @@ No fim das seis, o ritual — o selo completo e a orquídea abrindo:
 
 ## A trilha
 
-Seis ocorrências, 57 minutos de relógio somados, dificuldade crescente. Cada uma é uma
-função que já existe e está quebrada de um jeito específico.
+Seis ocorrências, 45 minutos de relógio somados, dificuldade crescente. Cada uma é uma
+função que já existe e está quebrada de um jeito específico, e todas se resolvem com uma
+única chamada à API — a trilha é calibrada pela aula de API da turma e não pede nada que
+ela não tenha visto.
 
 | # | Ocorrência | Elemento | Nível | Tempo | O que cobra |
 |---|---|---|---|---|---|
-| 1 | Credencial recusada | Conhecimento | recruta | 6 min | cabeçalho de autorização e leitura do 401 |
-| 2 | O agente fantasma | Morte | recruta | 6 min | campo que pode vir nulo |
-| 3 | O filtro que não filtra | Energia | recruta | 7 min | parâmetros de consulta que não chegam à API |
-| 4 | A página presa | Sangue | agente | 12 min | paginação até o fim, sem laço infinito |
-| 5 | O relatório por cidade | Medo | agente | 12 min | agregação sobre todas as páginas |
-| 6 | O agente comprometido | Orquídea | investigador | 14 min | cruzar dois endpoints e decidir o critério |
+| 1 | O painel mudo | Conhecimento | recruta | 5 min | a resposta não é o conteúdo: falta `.json()` |
+| 2 | A ficha que não abre | Morte | recruta | 6 min | parâmetro de rota, não de consulta |
+| 3 | O filtro que não filtra | Energia | recruta | 6 min | `params=` em vez de montar a URL na mão |
+| 4 | A ocorrência que não existe | Sangue | recruta | 7 min | olhar o `status_code` antes de ler o corpo |
+| 5 | Credencial recusada | Medo | agente | 9 min | cabeçalho `Bearer` e leitura do 401 |
+| 6 | O mapa do elemento | Orquídea | agente | 12 min | percorrer a lista do JSON e acumular |
 
-Duas reservas (`R1` instabilidade e `R2` eventos duplicados) ficam no dossiê para quando
-a turma anda mais rápido que o previsto.
+Duas reservas (`R1` forma real do JSON e `R2` página contra total) ficam no dossiê para
+quando a turma anda mais rápido que o previsto.
 
 Detalhe de cada uma, com a armadilha e o que ela ensina: **[docs/DESAFIOS.md](docs/DESAFIOS.md)**.
 

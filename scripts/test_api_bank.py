@@ -30,67 +30,53 @@ APP = 'http://localhost:8766/index.html?demo'
 BASE = 'http://localhost:8899/api'
 
 ALTERNATIVAS = {
-    'A1': 'def contar_ocorrencias(api, token):\n'
+    'A1': 'def total_de_ocorrencias(api, token):\n'
           '    r = api.get("/ocorrencias", headers={"Authorization": f"Bearer {token}"})\n'
-          '    if not r.ok:\n        return None\n    return r.json()["total"]\n',
-    'A2': 'def nomes_dos_agentes(api, token, pagina):\n'
-          '    r = api.get("/ocorrencias", params={"pagina": pagina, "limite": 10}, headers={"Authorization": "Bearer " + token})\n'
-          '    return [o["agente"]["nome"] for o in r.json()["itens"] if o["agente"] is not None]\n',
-    'A3': 'def ids_filtrados(api, token, elemento, cidade):\n'
-          '    p = {"elemento": elemento, "cidade": cidade, "limite": 50}\n'
-          '    dados = api.get("/ocorrencias", params=p, headers={"Authorization": "Bearer " + token}).json()\n'
-          '    ids = []\n    for o in dados["itens"]:\n        ids.append(o["id"])\n    return ids\n',
-    'A4': 'def todos_os_ids(api, token, elemento):\n'
-          '    ids, pagina = [], 1\n    while True:\n'
-          '        d = api.get("/ocorrencias", params={"elemento": elemento, "pagina": pagina, "limite": 10}, headers={"Authorization": "Bearer " + token}).json()\n'
-          '        ids.extend(o["id"] for o in d["itens"])\n'
-          '        if not d["proxima_pagina"]:\n            return ids\n        pagina = d["proxima_pagina"]\n',
-    'A5': 'def relatorio_por_cidade(api, token, elemento):\n'
-          '    acc, pagina = {}, 1\n'
-          '    while pagina:\n'
-          '        d = api.get("/ocorrencias", params={"elemento": elemento, "pagina": pagina, "limite": 10}, headers={"Authorization": "Bearer " + token}).json()\n'
-          '        for o in d["itens"]:\n'
-          '            c = o["cidade"]\n'
-          '            if c not in acc: acc[c] = []\n'
-          '            acc[c].append(o["nivel"])\n'
-          '        pagina = d["proxima_pagina"]\n'
-          '    return {c: {"ocorrencias": len(v), "nivel_medio": round(sum(v) / len(v), 2)} for c, v in acc.items()}\n',
-    'A6': 'def agente_mais_exposto(api, token, elemento, nivel_min):\n'
-          '    nomes, pagina = [], 1\n'
-          '    while pagina:\n'
-          '        d = api.get("/ocorrencias", params={"elemento": elemento, "nivel_min": nivel_min, "pagina": pagina, "limite": 10}, headers={"Authorization": "Bearer " + token}).json()\n'
-          '        nomes += [o["agente"]["nome"] for o in d["itens"] if o["agente"]]\n'
-          '        pagina = d["proxima_pagina"]\n'
-          '    if not nomes:\n        return None\n'
-          '    return sorted(set(nomes), key=lambda n: (-nomes.count(n), n))[0]\n',
-    'R1': 'import time\n\ndef relatorio(api, token):\n    tentativa = 0\n'
-          '    while tentativa < 6:\n        r = api.get("/instavel", headers={"Authorization": "Bearer " + token})\n'
-          '        if r.status_code == 200:\n            return r.json()\n'
-          '        tentativa += 1\n        time.sleep(1)\n    return None\n',
-    'R2': 'def consolidar(api, token, tipo):\n'
-          '    itens = api.get("/webhooks/eventos", headers={"Authorization": "Bearer " + token}).json()["itens"]\n'
-          '    por_id = {}\n    for e in itens:\n'
-          '        if tipo and e["tipo"] != tipo: continue\n        por_id.setdefault(e["evento_id"], e)\n'
-          '    saida = []\n    for eid in sorted(por_id):\n        d = por_id[eid]["dados"]\n'
-          '        saida.append({"evento_id": eid, "id": d["id"], "elemento": d["elemento"].strip().lower(), "cidade": d["cidade"]})\n'
-          '    return saida\n',
+          '    dados = r.json()\n    return dados["total"]\n',
+    'A2': 'def titulo_da_ocorrencia(api, token, id_ocorrencia):\n'
+          '    r = api.get(f"/ocorrencias/{id_ocorrencia}", headers={"Authorization": f"Bearer {token}"})\n'
+          '    return r.json()["titulo"]\n',
+    'A3': 'def quantas_do_elemento(api, token, elemento):\n'
+          '    p = {"elemento": elemento, "limite": 50}\n'
+          '    h = {"Authorization": "Bearer " + token}\n'
+          '    return api.get("/ocorrencias", params=p, headers=h).json()["total"]\n',
+    'A4': 'def ficha_ou_nada(api, token, id_ocorrencia):\n'
+          '    r = api.get("/ocorrencias/" + str(id_ocorrencia), headers={"Authorization": "Bearer " + token})\n'
+          '    if not r.ok:\n        return None\n    return r.json()["titulo"]\n',
+    'A5': 'def total_com_credencial(api, token):\n'
+          '    r = api.get("/ocorrencias", headers={"Authorization": f"Bearer {token}"})\n'
+          '    if r.status_code != 200:\n        return None\n    return r.json()["total"]\n',
+    'A6': 'def ocorrencias_por_cidade(api, token, elemento):\n'
+          '    d = api.get("/ocorrencias", params={"elemento": elemento, "limite": 50},\n'
+          '                headers={"Authorization": "Bearer " + token}).json()\n'
+          '    mapa = {}\n'
+          '    for o in d["itens"]:\n'
+          '        if o["cidade"] not in mapa:\n            mapa[o["cidade"]] = 0\n'
+          '        mapa[o["cidade"]] += 1\n    return mapa\n',
+    'R1': 'def nomes_da_patente(api, token, patente):\n'
+          '    d = api.get("/agentes", params={"patente": patente},\n'
+          '                headers={"Authorization": "Bearer " + token}).json()\n'
+          '    nomes = []\n    for a in d["itens"]:\n        nomes.append(a["nome"])\n    return nomes\n',
+    'R2': 'def quantas_graves(api, token, nivel):\n'
+          '    r = api.get("/ocorrencias", params={"nivel_min": nivel, "limite": 1},\n'
+          '                headers={"Authorization": "Bearer " + token})\n'
+          '    return r.json().get("total")\n',
 }
 
-# soluções que "funcionam" mas furam a regra da ocorrência: devem ser reprovadas
+# soluções que "funcionam" mas furam a regra da ocorrência: devem ser reprovadas.
+# Aqui o atalho é sempre o mesmo — devolver o número decorado sem falar com a API —
+# e quem barra é o `min_chamadas` de cada ocorrência.
 BURLAS = {
-    'A4': 'def todos_os_ids(api, token, elemento):\n'
-          '    d = api.get("/ocorrencias", params={"elemento": elemento, "limite": 50}, headers={"Authorization": "Bearer " + token}).json()\n'
-          '    return [o["id"] for o in d["itens"]]\n',
-    'A5': 'def relatorio_por_cidade(api, token, elemento):\n'
-          '    d = api.get("/ocorrencias", params={"elemento": elemento, "limite": 100}, headers={"Authorization": "Bearer " + token}).json()\n'
-          '    acc = {}\n'
-          '    for o in d["itens"]:\n        acc.setdefault(o["cidade"], []).append(o["nivel"])\n'
-          '    return {c: {"ocorrencias": len(v), "nivel_medio": round(sum(v) / len(v), 2)} for c, v in acc.items()}\n',
-    'A6': 'def agente_mais_exposto(api, token, elemento, nivel_min):\n'
-          '    d = api.get("/ocorrencias", params={"elemento": elemento, "nivel_min": nivel_min, "limite": 100}, headers={"Authorization": "Bearer " + token}).json()\n'
-          '    nomes = [o["agente"]["nome"] for o in d["itens"] if o["agente"]]\n'
-          '    if not nomes:\n        return None\n'
-          '    return sorted(set(nomes), key=lambda n: (-nomes.count(n), n))[0]\n',
+    'A1': 'def total_de_ocorrencias(api, token):\n    return 57\n',
+    'A3': 'def quantas_do_elemento(api, token, elemento):\n'
+          '    return {"sangue": 10, "medo": 9, "morte": 16, "energia": 10, "conhecimento": 12}[elemento]\n',
+    'A6': 'def ocorrencias_por_cidade(api, token, elemento):\n'
+          '    return {"sangue": {"Aurora": 4, "Porto Velho das Chaves": 2, "Vilarejo do Sino": 3, "Caldeira": 1},\n'
+          '            "medo": {"Porto Velho das Chaves": 4, "Vilarejo do Sino": 3, "Caldeira": 2},\n'
+          '            "morte": {"Aurora": 5, "Caldeira": 4, "Vilarejo do Sino": 3, "Porto Velho das Chaves": 4},\n'
+          '            "energia": {"Caldeira": 4, "Porto Velho das Chaves": 3, "Aurora": 2, "Vilarejo do Sino": 1},\n'
+          '            "conhecimento": {"Porto Velho das Chaves": 3, "Aurora": 5, "Caldeira": 4}}[elemento]\n',
+    'R2': 'def quantas_graves(api, token, nivel):\n    return {1: 57, 3: 37, 4: 25, 5: 14}[nivel]\n',
 }
 
 

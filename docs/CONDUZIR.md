@@ -75,7 +75,9 @@ O botão grande sempre mostra o próximo passo. Também funciona com `→` ou `e
 | 4 | **Seguir** | abre a próxima ocorrência |
 
 Enquanto o tempo corre, a sua tela mostra quantos selaram. Depois do passo 2, aparece o
-andamento da apuração — com cinquenta agentes, A4 leva cerca de vinte segundos.
+andamento da apuração: cada agente é rodado contra os casos ocultos da ocorrência, uma
+chamada à API por caso — na trilha atual são de três a cinco casos, e as respostas repetidas
+dentro de um mesmo julgamento vêm do cache.
 
 ![A apuração correndo](img/host-apuracao.gif)
 

@@ -9,121 +9,118 @@ quebrada de um jeito específico** — nunca uma função em branco. Consertar c
 mais perto do trabalho real do que escrever do zero, e dá a todo mundo o mesmo ponto de
 partida, independente de velocidade de digitação.
 
-| # | Ocorrência | Elemento | Nível | Tempo | Defeito |
-|---|---|---|---|---|---|
-| A1 | Credencial recusada | Conhecimento | recruta | 6 min | cabeçalho de autorização sem `Bearer` |
-| A2 | O agente fantasma | Morte | recruta | 6 min | campo que vem `null` |
-| A3 | O filtro que não filtra | Energia | recruta | 7 min | URL montada na mão, parâmetros errados |
-| A4 | A página presa | Sangue | agente | 12 min | paginação que não avança |
-| A5 | O relatório por cidade | Medo | agente | 12 min | acumulação e média erradas |
-| A6 | O agente comprometido | Orquídea | investigador | 14 min | cruzar dois endpoints, critério de desempate |
+**A trilha é calibrada pela aula 14** (*IA e Dados — API*), e não vai um passo além dela. A
+aula cobriu: anatomia da URL, rota e parâmetro, parâmetro de consulta (`?chave=valor`) e de
+rota (`/itens/1`), verbos, códigos de status, JSON como dicionário Python, `requests.get()` e
+`try/except`. Não cobriu paginação, agregação entre páginas, cruzamento de endpoints nem
+repetição de tentativa — e por isso **nada disso é cobrado**. A trilha anterior pedia as
+quatro coisas e afundava a turma já nas "fáceis"; esta pede uma ideia nova por ocorrência.
 
-## A1 · Credencial recusada
+| # | Ocorrência | Elemento | Nível | Tempo | Defeito | Ideia nova |
+|---|---|---|---|---|---|---|
+| A1 | O painel mudo | Conhecimento | recruta | 5 min | lê a resposta sem `.json()` | resposta ≠ conteúdo |
+| A2 | A ficha que não abre | Morte | recruta | 6 min | id mandado como `?id=` | parâmetro de rota |
+| A3 | O filtro que não filtra | Energia | recruta | 6 min | URL na mão, parâmetro errado | `params=` |
+| A4 | A ocorrência que não existe | Sangue | recruta | 7 min | assume 200 e quebra no 404 | `status_code` |
+| A5 | Credencial recusada | Medo | agente | 9 min | cabeçalho sem `Bearer` | autenticação + 401 |
+| A6 | O mapa do elemento | Orquídea | agente | 12 min | sobrescreve em vez de somar | percorrer a lista do JSON |
 
-**Sintoma:** o painel mostra zero ocorrências e o arquivo parece vazio, mas a API está no ar.
-**Cobra:** `Authorization: Bearer <token>` e tratar o 401 em vez de quebrar.
+Toda ocorrência resolve-se com **uma única chamada** `api.get(...)`. O limite é
+`max_chamadas: 2` (folga para uma tentativa extra) e `min_chamadas: 1` — que existe para
+barrar o atalho de devolver o número decorado.
 
-O código quebrado manda o token cru no cabeçalho. A API responde **401 com o motivo escrito
-no corpo** — `"Envie o cabeçalho Authorization: Bearer <token>"` —, e esse corpo aparece
-inteiro em *testar evidências*. A ocorrência inteira é uma lição sobre ler a resposta.
+## A1 · O painel mudo
 
-**O tropeço clássico, visto em sala:** o agente implementa a metade fácil do enunciado
-(`if status == 401: return None`) e não corrige o cabeçalho. Resultado: a API recusa, a
-função devolve `None` para todos os casos, e o tratamento de erro que ele acabou de escrever
-é justamente o que esconde a pista. Sem ele, o código quebrava com `KeyError: 'total'` —
-barulhento e apontando para a resposta.
+**Sintoma:** a API responde 200 e a tela quebra mesmo assim.
+**Cobra:** entender que `api.get(...)` devolve a *resposta*, e o conteúdo vem de `.json()`.
 
-**A armadilha protegida:** quem escreve `"Bearer ORDO-2026"` na mão passa no exemplo visível
-e reprova nos casos ocultos `TOKEN_ERRADO` e `TOKEN_VAZIO`, que precisam devolver `None`.
-É exatamente a falha de segurança que a ocorrência ensina a não cometer.
+O código quebrado faz `r["total"]` direto na resposta e levanta `TypeError`. É a ocorrência
+de aquecimento: uma linha, um conceito — o que a aula chamou de "JSON vira dicionário".
 
-**Casos ocultos:** token válido, token errado, token vazio. **Limite:** 3 chamadas.
+**Casos ocultos:** um, com o token válido. **Limite:** 1 a 2 chamadas.
 
-## A2 · O agente fantasma
+## A2 · A ficha que não abre
 
-**Sintoma:** a lista quebra com `TypeError` no meio da página.
-**Cobra:** perceber que `agente` vem `null` quando ninguém assumiu a ocorrência.
+**Sintoma:** 422 ao abrir uma ocorrência pelo id.
+**Cobra:** distinguir parâmetro de rota de parâmetro de consulta.
 
-Não é sobre `try/except`: é sobre entender que o contrato da API admite ausência, e que o
-código precisa decidir o que fazer com ela. A ordem de saída importa, então quem filtra
-depois de ordenar erra.
+O código manda `params={"id": 1002}`; a rota `/ocorrencias` não conhece `id` e devolve 422
+dizendo quais parâmetros aceita. O id dessa busca entra no caminho: `/ocorrencias/1002` — o
+mesmo `/itens/{id}` que a turma escreveu em FastAPI na aula.
 
-**Casos ocultos:** páginas 1, 2, 4 e 6 — algumas com mais fantasmas que outras.
-**Limite:** 3 chamadas.
+**Casos ocultos:** quatro ids que existem, incluindo as pontas do arquivo (1001 e 1055).
 
 ## A3 · O filtro que não filtra
 
 **Sintoma:** 422 e quebra logo em seguida.
 **Cobra:** usar `params=` em vez de concatenar a URL na mão.
 
-O código quebrado monta `"/ocorrencias?element=" + elemento + "&city=" + cidade`: nomes de
-parâmetro errados (a API aceita `elemento` e `cidade`) e, de quebra, nenhuma codificação —
-`"Vilarejo do Sino"` e `"Porto Velho das Chaves"` têm espaços, e um dos casos ocultos usa
-cada um deles. É a ocorrência que ensina por que bibliotecas têm `params`.
+O código monta `"/ocorrencias?element=" + elemento`: nome de parâmetro errado (a API aceita
+`elemento`). O corpo do 422 **lista os parâmetros aceitos** — a correção está na própria
+mensagem de erro, e a aba *testar evidências* mostra esse corpo inteiro. É a ocorrência que
+ensina a ler o erro antes de adivinhar.
 
-**Casos ocultos:** quatro combinações de elemento e cidade, duas com espaço no nome.
-**Limite:** 3 chamadas.
+**Casos ocultos:** os cinco elementos. **Atalho fechado:** decorar as cinco contagens não
+passa, porque `min_chamadas: 1` exige falar com a API.
 
-## A4 · A página presa
+## A4 · A ocorrência que não existe
 
-**Sintoma:** o relatório sai com 10 linhas quando o arquivo tem dezenas.
-**Cobra:** paginação de verdade — ler `proxima_pagina` e parar quando vier `null`.
+**Sintoma:** funciona com id bom, derruba o programa com id inexistente.
+**Cobra:** olhar `r.status_code` antes de ler o conteúdo.
 
-O laço já está montado; a linha que avança a página é `pagina = None`. A correção é de um
-caractere conceitual e de um conceito inteiro: **quem controla o fim do laço é a resposta da
-API**, não o código.
+Metade da aula 14 é a tabela de status. Aqui ela vira comportamento: 404 devolve `None`, não
+uma exceção. Serve tanto `if r.status_code == 404` quanto `if not r.ok` — a validação é por
+comportamento, não por forma.
 
-**A armadilha protegida:** pedir `limite=999` e trazer tudo numa chamada. O julgamento conta
-as chamadas (`max_chamadas: 12`) e verifica `limite_max: 10` — burlar a paginação reprova,
-sem ninguém precisar ler o código.
+**Casos ocultos:** cinco ids, três deles fora do arquivo (9999, 1058 e 1).
 
-**Casos ocultos:** sem filtro, filtrado por `sangue`, filtrado por `morte`.
+## A5 · Credencial recusada
 
-## A5 · O relatório por cidade
+**Sintoma:** tudo volta 401, mesmo com o token certo em mãos.
+**Cobra:** `Authorization: Bearer <token>` e tratar o 401 em vez de quebrar.
 
-**Sintoma:** sai uma cidade só, e o nível médio vem com a soma no lugar da média.
-**Cobra:** acumular por chave e dividir pelo número certo.
+A autenticação apareceu de relance na aula (um slide de `HTTPBasicAuth`), então o enunciado
+entrega o formato exato do cabeçalho — a ocorrência cobra aplicá-lo, não descobri-lo. É o
+primeiro "médio" porque pede **duas coisas**: consertar o cabeçalho e tratar a recusa.
 
-A paginação já está pronta e correta — o enunciado diz para não mexer nela. O erro é
-`por_cidade[cidade] = {...}` dentro do laço, que **sobrescreve** em vez de somar. Depois,
-`nivel_medio` recebe a soma. Dois erros clássicos de agregação, um de estrutura e um de
-aritmética, com `round(x, 2)` cobrado no resultado.
+**O tropeço clássico, visto em sala:** o agente implementa só a metade fácil
+(`if status == 401: return None`) e não corrige o cabeçalho. A função passa a devolver `None`
+para tudo, e o tratamento de erro que ele acabou de escrever é justamente o que esconde a
+pista.
 
-**Detalhe cruel e proposital:** nem todo filtro traz as quatro cidades. Quem inicializa o
+**A armadilha protegida:** quem escreve `"Bearer ORDO-2026"` na mão passa no exemplo visível
+e reprova nos casos ocultos `TOKEN_ERRADO` e `TOKEN_VAZIO`, que precisam devolver `None`.
+
+**Casos ocultos:** token válido, token errado, token vazio.
+
+## A6 · O mapa do elemento
+
+**Sintoma:** o relatório sai com `1` em toda cidade.
+**Cobra:** percorrer a lista de dentro do JSON e acumular por chave.
+
+A busca e o laço já estão prontos e corretos; a linha errada é `mapa[cidade] = 1`, que
+escreve em vez de somar. É o primeiro exercício em que a resposta da API vira **estrutura de
+dados** — a ponte natural para a aula de Pandas que vem depois.
+
+**Detalhe proposital:** nem todo elemento aparece nas quatro cidades. Quem inicializa o
 dicionário com as quatro na mão passa num caso e reprova em outro.
 
-**Casos ocultos:** sem filtro, `sangue`, `medo`. **Limite:** 12 chamadas, página de 10.
-
-## A6 · O agente comprometido
-
-**Sintoma:** o código pergunta ao `/agentes` quem tem mais ocorrências e responde o nome errado.
-**Cobra:** entender que o número pronto responde outra pergunta.
-
-O campo `ocorrencias` do `/agentes` conta o arquivo inteiro — todos os elementos, todos os
-níveis. A Ordem perguntou por *um elemento, acima de um nível*. Não há atalho: é preciso
-percorrer `/ocorrencias` com os filtros e contar.
-
-Fecha a trilha porque junta tudo: autorização, nulos, parâmetros, paginação e agregação,
-mais duas regras de decisão — empate resolvido pela ordem alfabética e `None` quando
-ninguém se enquadra. Um dos casos ocultos (`sangue`, `nivel_min=6`) existe só para checar o
-`None`.
-
-**Casos ocultos:** quatro, incluindo um vazio e um com empate.
+**Casos ocultos:** os cinco elementos. Cada um cabe em uma página só (`limite=50`), então
+paginação não entra aqui.
 
 ## As reservas
 
 Entram quando a turma anda mais rápido que o previsto, ou substituem uma ocorrência que já
-foi gasta na explicação.
+foi gasta na explicação. Estão no mesmo nível da trilha — reserva não é castigo.
 
-**R1 · Portas fechadas** (Medo, 12 min) — o endpoint `/instavel` responde 429 com
-`Retry-After`. Cobra repetir a tentativa respeitando o cabeçalho, até seis vezes. O laço já
-está pronto; falta olhar o status antes de devolver e dormir o tempo indicado. É a lição de
-que erro transitório não é erro de código.
+**R1 · A chamada da patente** (Conhecimento, 6 min, fácil) — `/agentes?patente=` responde 200
+e o código quebra com `KeyError`, porque lê `["agentes"]` e o envelope se chama `itens`. Cobra
+olhar a forma real do JSON em vez de supor o nome do campo. É também o único contato com um
+segundo endpoint.
 
-**R2 · Eventos envenenados** (Orquídea, 14 min) — a fila de webhooks chega fora de ordem,
-com repetidos e com `" SANGUE "` sujo de espaço e caixa. Três regras em ordem: deduplicar
-por `evento_id` mantendo a primeira aparição, normalizar o elemento, ordenar. É higiene de
-dados, que é metade do trabalho real.
+**R2 · A conta que parou no dez** (Sangue, 8 min, médio) — a contagem devolve 10 para qualquer
+nível, porque conta `len(itens)` em vez de ler `total`. O filtro está certo; o erro é confundir
+*a página* com *o resultado*. Mostra que existe paginação sem exigir que ninguém a resolva.
 
 ## Criar uma ocorrência nova
 

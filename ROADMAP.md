@@ -37,7 +37,7 @@ Onde o projeto está, o que ficou de fora e por quê. A arquitetura mora em
 |---|---|
 | Tela dedicada de apuração no telão | a publicação caiu para ~3,6 s; o silêncio que ela resolveria deixou de existir |
 | Julgamento no servidor | mudaria o modelo de segredo inteiro — hoje o gabarito nunca sai do navegador de quem conduz |
-| Mais ocorrências na trilha | 57 minutos de relógio já é o teto do tempo de aula |
+| Mais ocorrências na trilha | 45 minutos de relógio, mais os pareceres e o quadro, já ocupam a aula |
 | Persistir presença no banco | estado de máquina morre com a aba; tabela só criaria lixo e política nova |
 | Bloquear o DevTools | impossível e desonesto; o que dá para fazer é não publicar o segredo |
 

@@ -288,3 +288,39 @@ o quadro com as seis placas e barras.
 todos abriam o telão na mesma sessão do host ou olhavam só se a tela desenhava.
 Só uma partida inteira, com o telão numa sessão de verdade e com gente
 pontuando, mostrou que os números eram todos zero.
+
+## 17. A trilha estava uma aula à frente da turma
+
+**Problema.** A primeira trilha (`versão 4`) cobrava, nas três ocorrências
+marcadas como *fáceis*, cabeçalho `Bearer`, campo nulo e disciplina de `params=`;
+nas médias, paginação e agregação entre páginas; na difícil, cruzamento de dois
+endpoints com critério de desempate. Lida contra o material que a turma recebeu
+— a aula 14, *IA e Dados · API* —, essa trilha cobrava quatro coisas que a aula
+nunca mostrou: paginação, agregação entre páginas, cruzamento de endpoints e
+repetição de tentativa. O resultado era previsível: as "fáceis" já pesavam.
+
+**Decisão.** Reescrever o dossiê com a aula como teto, não como piso. A aula
+mostrou `requests.get()`, a resposta virando dicionário com `.json()`, anatomia
+da URL, parâmetro de rota contra parâmetro de consulta, a tabela de status e
+`try/except` — e a turma escreveu, em FastAPI, exatamente `/itens`,
+`/itens/{id}` com 404 e `?categoria=`. A trilha nova (`versão 5`) percorre esse
+mesmo caminho na ordem inversa, consumindo em vez de servir: `.json()` → rota →
+consulta → status → autenticação → percorrer a lista. Quatro fáceis e duas
+médias, 45 minutos de relógio, e **uma única chamada HTTP resolve qualquer uma
+delas**.
+
+**O que isso custou.** As três ocorrências mais bonitas do dossiê antigo — a
+paginação que não avança, o relatório por cidade, o agente comprometido — saíram.
+Elas continuam certas para uma turma que já viu paginação; estão no histórico do
+repositório para quando essa turma existir.
+
+**O atalho que apareceu junto.** Com uma só chamada e respostas determinísticas,
+decorar o número passou a ser um caminho viável — `return 57` resolve a primeira.
+Por isso toda ocorrência ganhou `min_chamadas: 1`: não é possível acertar sem
+falar com a API. O limite superior caiu de 12 para 2, folga suficiente para uma
+tentativa extra e estreita demais para improvisar um laço.
+
+**Medição.** `scripts/test_api_bank.py` nas oito (seis da trilha e duas de
+reserva): o código quebrado reprova, o gabarito passa, uma solução escrita de
+outro jeito passa, a burla do número decorado é barrada pelo `min_chamadas`, e
+os exemplos visíveis batem com o que a API devolve.
