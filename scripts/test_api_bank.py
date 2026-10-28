@@ -33,73 +33,55 @@ BASE = os.environ.get('ORDEM_API', 'http://localhost:8899/api')
 #     ORDEM_API=https://projeto-orquidea.vercel.app/api python3 scripts/test_api_bank.py
 
 ALTERNATIVAS = {
-    'A1': 'def ids_dos_avisos(api, token, tipo):\n'
+    'A1': 'def quantos_avisos(api, token):\n'
+          '    d = api.get("/webhooks/eventos", headers={"Authorization": f"Bearer {token}"}).json()\n'
+          '    return len(d["itens"])\n',
+    'A2': 'def ids_dos_avisos(api, token, tipo):\n'
           '    d = api.get("/webhooks/eventos", headers={"Authorization": f"Bearer {token}"}).json()\n'
           '    return [a["evento_id"] for a in d["itens"] if a["tipo"] == tipo]\n',
-    'A2': 'def nivel_agora(api, token, evento_id):\n'
+    'A3': 'def titulo_da_ocorrencia(api, token, evento_id):\n'
           '    h = {"Authorization": "Bearer " + token}\n'
-          '    fila = api.get("/webhooks/eventos", headers=h).json()["itens"]\n'
-          '    achado = None\n'
-          '    for a in fila:\n'
-          '        if a["evento_id"] == evento_id:\n            achado = a\n            break\n'
-          '    if achado is None:\n        return None\n'
-          '    return api.get(f"/ocorrencias/{achado[\'dados\'][\'id\']}", headers=h).json()["nivel"]\n',
-    'A3': 'from hashlib import sha256\n\n'
-          'def assina(eid, segredo):\n'
-          '    return sha256((str(eid) + segredo).encode()).hexdigest()[:10]\n\n'
+          '    for a in api.get("/webhooks/eventos", headers=h).json()["itens"]:\n'
+          '        if a["evento_id"] == evento_id:\n'
+          '            return api.get(f"/ocorrencias/{a[\'dados\'][\'id\']}", headers=h).json()["titulo"]\n'
+          '    return None\n',
+    'A4': 'def avisos_sem_repetir(api, token, tipo):\n'
+          '    d = api.get("/webhooks/eventos", headers={"Authorization": "Bearer " + token}).json()\n'
+          '    ja, saida = set(), []\n'
+          '    for a in d["itens"]:\n'
+          '        if a["tipo"] != tipo or a["evento_id"] in ja:\n            continue\n'
+          '        ja.add(a["evento_id"]); saida.append(a["evento_id"])\n'
+          '    return saida\n',
+    'A5': 'def leitura_do_dia(api, token, elemento):\n'
+          '    t = 0\n'
+          '    while t < 6:\n'
+          '        r = api.get("/instavel", params={"elemento": elemento, "tentativa": t},\n'
+          '                    headers={"Authorization": "Bearer " + token})\n'
+          '        if r.ok:\n            return r.json()\n'
+          '        t += 1\n'
+          '    return None\n',
+    'A6': 'from hashlib import sha256\n\n'
           'def avisos_confiaveis(api, token, segredo):\n'
           '    d = api.get("/webhooks/eventos", headers={"Authorization": "Bearer " + token}).json()\n'
-          '    return [a["evento_id"] for a in d["itens"] if assina(a["evento_id"], segredo) == a["assinatura"]]\n',
+          '    saida = []\n'
+          '    for a in d["itens"]:\n'
+          '        esperada = sha256((str(a["evento_id"]) + segredo).encode()).hexdigest()[:10]\n'
+          '        if esperada == a["assinatura"]:\n            saida.append(a["evento_id"])\n'
+          '    return saida\n',
+}
+
+# Atalhos que "funcionam" e furam a ocorrência: devem reprovar.
+BURLAS = {
+    'A1': 'def quantos_avisos(api, token):\n    return 30\n',
+    'A2': 'def ids_dos_avisos(api, token, tipo):\n'
+          '    return {"ocorrencia.encerrada": [509, 504, 502, 512, 503, 504, 520, 522, 502, 503]}.get(tipo, [])\n',
+    'A4': 'def avisos_sem_repetir(api, token, tipo):\n'
+          '    d = api.get("/webhooks/eventos", headers={"Authorization": "Bearer " + token}).json()\n'
+          '    return list(set(a["evento_id"] for a in d["itens"] if a["tipo"] == tipo))\n',
     'A5': 'def leitura_do_dia(api, token, elemento):\n'
           '    r = api.get("/instavel", params={"elemento": elemento, "tentativa": 2},\n'
           '                headers={"Authorization": "Bearer " + token})\n'
           '    return r.json()\n',
-    'A4': 'def avisos_sem_repetir(api, token, tipo):\n'
-          '    d = api.get("/webhooks/eventos", headers={"Authorization": "Bearer " + token}).json()\n'
-          '    ja = set()\n    saida = []\n'
-          '    for a in d["itens"]:\n'
-          '        if a["tipo"] != tipo:\n            continue\n'
-          '        if a["evento_id"] in ja:\n            continue\n'
-          '        ja.add(a["evento_id"])\n        saida.append(a["evento_id"])\n'
-          '    return saida\n',
-    'A5': 'def leitura_do_dia(api, token, elemento):\n'
-          '    tentativa = 0\n'
-          '    while tentativa < 6:\n'
-          '        r = api.get("/instavel", params={"elemento": elemento, "tentativa": tentativa},\n'
-          '                    headers={"Authorization": "Bearer " + token})\n'
-          '        if r.ok:\n            return r.json()\n'
-          '        tentativa += 1\n'
-          '    return None\n',
-    'A6': 'import hashlib\n\n'
-          'def processar_lote(api, token, segredo):\n'
-          '    d = api.get("/webhooks/eventos", headers={"Authorization": "Bearer " + token}).json()\n'
-          '    por_id = {}\n'
-          '    for a in d["itens"]:\n'
-          '        esperada = hashlib.sha256((str(a["evento_id"]) + segredo).encode()).hexdigest()[:10]\n'
-          '        if esperada != a["assinatura"]:\n            continue\n'
-          '        por_id.setdefault(a["evento_id"], a)\n'
-          '    saida = []\n'
-          '    for eid in sorted(por_id):\n'
-          '        dd = por_id[eid]["dados"]\n'
-          '        saida.append({"evento_id": eid, "id": dd["id"],\n'
-          '                      "elemento": dd["elemento"].strip().lower(), "cidade": dd["cidade"]})\n'
-          '    return saida\n',
-}
-
-# Soluções que "funcionam" mas furam a regra da ocorrência: devem ser reprovadas.
-# Duas famílias — devolver o resultado decorado sem falar com a API (barrado pelo
-# `min_chamadas`), e perder a ordem de chegada usando `set` (barrado pelo resultado).
-BURLAS = {
-    'A1': 'def ids_dos_avisos(api, token, tipo):\n'
-          '    return {"ocorrencia.encerrada": [509, 504, 502, 512, 503, 504, 520, 522, 502, 503]}.get(tipo, [])\n',
-    'A3': 'def avisos_confiaveis(api, token, segredo):\n'
-          '    if segredo == "orquidea-13":\n'
-          '        return [517, 509, 513, 501, 521, 501, 504, 502, 511, 512, 503, 514, 516, 504,\n'
-          '                518, 519, 522, 523, 524, 506, 501, 502, 503, 504, 506, 507]\n'
-          '    return []\n',
-    'A4': 'def avisos_sem_repetir(api, token, tipo):\n'
-          '    d = api.get("/webhooks/eventos", headers={"Authorization": "Bearer " + token}).json()\n'
-          '    return list(set(a["evento_id"] for a in d["itens"] if a["tipo"] == tipo))\n',
 }
 
 

@@ -1,6 +1,6 @@
 {
   "trilha": "Projeto Orquídea — APIs e Webhooks",
-  "versao": 6,
+  "versao": 7,
   "api": {
     "base": "/api",
     "token": "ORDO-2026"
@@ -9,12 +9,44 @@
     {
       "key": "A1",
       "level": "facil",
-      "time_min": 5,
-      "fn": "ids_dos_avisos",
+      "time_min": 4,
+      "fn": "quantos_avisos",
       "elemento": "conhecimento",
-      "title": "Os avisos chegaram",
-      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Conhecimento\n\nQuando algo muda numa ocorrência, o Arquivo recebe um aviso automático. Ninguém pediu: o aviso chega sozinho. Todos ficam numa fila, dentro de `itens`.\n\nCada aviso tem esta cara:\n\n```\n{\n  \"evento_id\": 517,\n  \"tipo\": \"ocorrencia.aberta\",\n  \"assinatura\": \"eb4c3a7304\",\n  \"dados\": {\n    \"id\": 1027,\n    \"elemento\": \" MORTE \",\n    \"cidade\": \"Vilarejo do Sino\",\n    \"nivel\": 3\n  }\n}\n```\n\nRepare que são **dois números diferentes**: `evento_id` é o id **do aviso**, e `dados.id` é a ocorrência de que ele fala.\n\n**O defeito:** a função devolve o id da ocorrência no lugar do id do aviso.\n\n**Conserte para que ela:**\n\n1. busque a fila em `/webhooks/eventos`\n2. fique só com os avisos do `tipo` pedido\n3. devolva a lista de `evento_id`, na ordem em que chegaram",
-      "broken_code": "def ids_dos_avisos(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    ids = []\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"tipo\"] == tipo:\n            ids.append(aviso[\"dados\"][\"id\"])\n    return ids\n",
+      "title": "Quantos avisos chegaram",
+      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Conhecimento\n\nQuando algo muda numa ocorrência, o Arquivo recebe um aviso automático. Ninguém pediu: ele chega sozinho. Esta primeira é para aquecer — **o defeito é uma palavra só.**\n\nA resposta da fila tem esta forma:\n\n```\n{\n  \"total\": 30,\n  \"itens\": [ ... a lista de avisos ... ]\n}\n```\n\n**O defeito:** o código pede uma chave que não existe nessa resposta. Olhe o nome que ele pede e o nome que está acima.\n\n**Conserte para que a função:**\n\n1. devolva quantos avisos a fila tem\n\n**O que deve sair:** o número `30`.\n\n**Como investigar, aqui e nas próximas:** o botão **Testar evidências** mostra a URL que você chamou, o status que voltou e o corpo da resposta inteiro. É a sua lupa — use antes de adivinhar.",
+      "broken_code": "def quantos_avisos(api, token):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()[\"quantidade\"]   # <-- o defeito está aqui\n",
+      "gabarito": "def quantos_avisos(api, token):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()[\"total\"]\n",
+      "casos": [
+        "(TOKEN,)"
+      ],
+      "limites": {
+        "max_chamadas": 2,
+        "min_chamadas": 1
+      },
+      "n_aleatorios": 0,
+      "seed": 2026,
+      "modo": "api",
+      "exemplos_src": [
+        {
+          "call": "quantos_avisos(api, TOKEN)"
+        }
+      ],
+      "examples": [
+        {
+          "call": "quantos_avisos(api, TOKEN)",
+          "expected": "30"
+        }
+      ]
+    },
+    {
+      "key": "A2",
+      "level": "facil",
+      "time_min": 7,
+      "fn": "ids_dos_avisos",
+      "elemento": "morte",
+      "title": "O id do aviso",
+      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Morte\n\nAgora olhe **um** aviso de dentro de `itens`. Ele tem esta cara:\n\n```\n{\n  \"evento_id\": 517,\n  \"tipo\": \"ocorrencia.aberta\",\n  \"assinatura\": \"eb4c3a7304\",\n  \"dados\": {\n    \"id\": 1027,\n    \"elemento\": \" MORTE \",\n    \"cidade\": \"Vilarejo do Sino\",\n    \"nivel\": 3\n  }\n}\n```\n\nRepare: há **dois números de quatro dígitos**, e eles são coisas diferentes.\n\n- `evento_id` é o id **do aviso** — o papel que chegou.\n- `dados.id` é o id **da ocorrência** de que o aviso fala.\n\nO laço e o filtro por `tipo` já estão escritos e corretos. Não mexa neles.\n\n**O defeito:** a função devolve o id da ocorrência, e queremos o id do aviso.\n\n**Conserte para que a função:**\n\n1. devolva a lista de `evento_id` dos avisos do `tipo` pedido\n2. na ordem em que eles aparecem na fila\n\n**O que deve sair,** para `tipo = \"ocorrencia.encerrada\"`: uma lista de dez números começando em `509, 504, 502, …`",
+      "broken_code": "def ids_dos_avisos(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    ids = []\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"tipo\"] == tipo:\n            ids.append(aviso[\"dados\"][\"id\"])   # <-- o defeito está aqui\n    return ids\n",
       "gabarito": "def ids_dos_avisos(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    ids = []\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"tipo\"] == tipo:\n            ids.append(aviso[\"evento_id\"])\n    return ids\n",
       "casos": [
         "(TOKEN, \"ocorrencia.aberta\")",
@@ -40,20 +72,19 @@
       ]
     },
     {
-      "key": "A2",
+      "key": "A3",
       "level": "facil",
-      "time_min": 7,
-      "fn": "nivel_agora",
-      "elemento": "morte",
-      "title": "O aviso está velho",
-      "story": "**A fila:** `GET /webhooks/eventos` · **A ficha:** `GET /ocorrencias/{id}` · **Elemento:** Morte\n\nO aviso diz que **algo mudou**. Ele não diz como a ocorrência está agora: o que ele carrega é uma foto do momento em que foi disparado, e esse momento já passou.\n\nPor isso a regra da aula: **o webhook avisa, a API confirma.** Quem decide pelo que está escrito dentro do aviso decide com um número velho.\n\n**O defeito:** a função lê o nível de dentro do aviso.\n\n**Conserte para que ela:**\n\n1. ache na fila o aviso com aquele `evento_id`\n2. pegue `dados.id`, que é a ocorrência citada\n3. consulte `/ocorrencias/{id}` e devolva o `nivel` que está lá agora\n4. devolva `None` se esse aviso não existir na fila",
-      "broken_code": "def nivel_agora(api, token, evento_id):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"evento_id\"] == evento_id:\n            return aviso[\"dados\"][\"nivel\"]\n    return None\n",
-      "gabarito": "def nivel_agora(api, token, evento_id):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"evento_id\"] == evento_id:\n            ficha = api.get(\"/ocorrencias/\" + str(aviso[\"dados\"][\"id\"]), headers={\"Authorization\": \"Bearer \" + token})\n            return ficha.json()[\"nivel\"]\n    return None\n",
+      "time_min": 8,
+      "fn": "titulo_da_ocorrencia",
+      "elemento": "energia",
+      "title": "O aviso não diz tudo",
+      "story": "**A fila:** `GET /webhooks/eventos` · **A ficha:** `GET /ocorrencias/{id}` · **Elemento:** Energia\n\nO aviso é curto de propósito: ele diz **que** algo mudou, e o id de quem mudou. Ele não traz o título da ocorrência — confira na cara do aviso, o campo `titulo` não existe lá.\n\nPor isso a regra da aula: **o webhook avisa, a API confirma.** Para saber o resto, você pega o `dados.id` e vai buscar a ficha.\n\nA ficha fica em `/ocorrencias/{id}`. Com o id `1027`, a URL é `/ocorrencias/1027`, e a resposta tem `titulo`, `elemento`, `cidade`, `nivel` e `vitimas`.\n\n**O defeito:** a função procura `titulo` dentro do aviso, onde ele não existe. Por isso quebra com `KeyError`.\n\n**Conserte para que a função:**\n\n1. ache na fila o aviso com aquele `evento_id`\n2. pegue o `dados.id` dele\n3. faça uma **segunda chamada** em `/ocorrencias/` + esse id\n4. devolva o `titulo` que veio da ficha\n\n**O que deve sair,** para o evento `503`: o texto `'Ocorrência 039'`.",
+      "broken_code": "def titulo_da_ocorrencia(api, token, evento_id):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"evento_id\"] == evento_id:\n            return aviso[\"dados\"][\"titulo\"]   # <-- o defeito está aqui\n    return None\n",
+      "gabarito": "def titulo_da_ocorrencia(api, token, evento_id):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"evento_id\"] == evento_id:\n            ficha = api.get(\"/ocorrencias/\" + str(aviso[\"dados\"][\"id\"]), headers={\"Authorization\": \"Bearer \" + token})\n            return ficha.json()[\"titulo\"]\n    return None\n",
       "casos": [
         "(TOKEN, 503)",
-        "(TOKEN, 509)",
         "(TOKEN, 517)",
-        "(TOKEN, 501)",
+        "(TOKEN, 509)",
         "(TOKEN, 599)"
       ],
       "limites": {
@@ -65,65 +96,31 @@
       "modo": "api",
       "exemplos_src": [
         {
-          "call": "nivel_agora(api, TOKEN, 503)"
+          "call": "titulo_da_ocorrencia(api, TOKEN, 503)"
         },
         {
-          "call": "nivel_agora(api, TOKEN, 599)"
+          "call": "titulo_da_ocorrencia(api, TOKEN, 599)"
         }
       ],
       "examples": [
         {
-          "call": "nivel_agora(api, TOKEN, 503)",
-          "expected": "3"
+          "call": "titulo_da_ocorrencia(api, TOKEN, 503)",
+          "expected": "'Ocorrência 039'"
         },
         {
-          "call": "nivel_agora(api, TOKEN, 599)",
+          "call": "titulo_da_ocorrencia(api, TOKEN, 599)",
           "expected": "None"
-        }
-      ]
-    },
-    {
-      "key": "A3",
-      "level": "facil",
-      "time_min": 7,
-      "fn": "avisos_confiaveis",
-      "elemento": "energia",
-      "title": "A assinatura não bate",
-      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Energia\n\nQualquer um que descubra o endereço pode mandar um aviso falso. Para separar o verdadeiro do forjado, o Arquivo e quem envia combinaram um **segredo**.\n\nQuem envia faz uma conta com o segredo e manda o resultado no campo `assinatura`. Quem recebe refaz a mesma conta do seu lado. **Se não bater, o aviso é ignorado.**\n\nA conta já está escrita no código — é a linha do `hashlib`. O segredo chega como argumento, nunca escrito dentro do código.\n\n**O defeito:** a função faz a conta e não compara com nada. Todo aviso entra, inclusive o forjado.\n\n**Conserte para que ela:**\n\n1. calcule a conta para cada aviso\n2. compare com o campo `assinatura` do aviso\n3. devolva só os `evento_id` em que as duas baterem, na ordem em que chegaram",
-      "broken_code": "import hashlib\n\ndef avisos_confiaveis(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    confiaveis = []\n    for aviso in r.json()[\"itens\"]:\n        conta = hashlib.sha256((str(aviso[\"evento_id\"]) + segredo).encode()).hexdigest()[:10]\n        confiaveis.append(aviso[\"evento_id\"])\n    return confiaveis\n",
-      "gabarito": "import hashlib\n\ndef avisos_confiaveis(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    confiaveis = []\n    for aviso in r.json()[\"itens\"]:\n        conta = hashlib.sha256((str(aviso[\"evento_id\"]) + segredo).encode()).hexdigest()[:10]\n        if conta == aviso[\"assinatura\"]:\n            confiaveis.append(aviso[\"evento_id\"])\n    return confiaveis\n",
-      "casos": [
-        "(TOKEN, \"orquidea-13\")",
-        "(TOKEN, \"segredo-errado\")",
-        "(TOKEN, \"\")"
-      ],
-      "limites": {
-        "max_chamadas": 2,
-        "min_chamadas": 1
-      },
-      "n_aleatorios": 0,
-      "seed": 2026,
-      "modo": "api",
-      "exemplos_src": [
-        {
-          "call": "avisos_confiaveis(api, TOKEN, \"orquidea-13\")"
-        }
-      ],
-      "examples": [
-        {
-          "call": "avisos_confiaveis(api, TOKEN, \"orquidea-13\")",
-          "expected": "[517, 509, 513, 501, 521, 501, 504, 502, 511, 512, 503, 514, 516, 504, 518, 519, 522, 523, 524, 506, 502, 503, 507, 506, 508]"
         }
       ]
     },
     {
       "key": "A4",
       "level": "facil",
-      "time_min": 6,
+      "time_min": 8,
       "fn": "avisos_sem_repetir",
       "elemento": "sangue",
       "title": "O mesmo aviso duas vezes",
-      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Sangue\n\nQuando o Arquivo fica fora do ar, quem envia **tenta de novo**. Isso evita perder aviso — e cria outro problema: o mesmo aviso chega duas vezes. Se cada chegada virar uma ação, a ação acontece em dobro.\n\nA defesa é o `evento_id`: ele é o mesmo nas duas chegadas. Guarde os que já passaram e ignore a repetição. Processar duas vezes passa a dar o mesmo resultado que processar uma.\n\n**O defeito:** a função aceita toda chegada, então o repetido entra duas vezes.\n\n**Conserte para que ela:**\n\n1. fique só com os avisos do `tipo` pedido\n2. guarde cada `evento_id` só na **primeira** vez que ele aparecer\n3. devolva a lista na ordem em que chegaram",
+      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Sangue\n\nQuando o Arquivo fica fora do ar, quem envia **tenta de novo**. Isso evita perder aviso, e cria outro problema: o mesmo aviso chega duas vezes. Se cada chegada virar uma ação, a ação acontece em dobro — duas cobranças, dois alertas.\n\nA defesa é o `evento_id`: ele é **o mesmo** nas duas chegadas. Guarde os que já passaram e ignore a repetição.\n\nA lista `vistos` já está criada no código, e é nela que você vai guardar.\n\n**O defeito:** a função aceita toda chegada, sem olhar se aquele id já entrou.\n\n**Conserte para que a função:**\n\n1. fique só com os avisos do `tipo` pedido\n2. guarde cada `evento_id` **só na primeira vez** que ele aparecer\n3. devolva a lista na ordem em que chegaram\n\n**O que deve sair,** para `\"ocorrencia.encerrada\"`: 7 números. Antes do conserto saem 10 — 3 são repetição.",
       "broken_code": "def avisos_sem_repetir(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    vistos = []\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"tipo\"] == tipo:\n            vistos.append(aviso[\"evento_id\"])\n    return vistos\n",
       "gabarito": "def avisos_sem_repetir(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    vistos = []\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"tipo\"] == tipo and aviso[\"evento_id\"] not in vistos:\n            vistos.append(aviso[\"evento_id\"])\n    return vistos\n",
       "casos": [
@@ -152,12 +149,12 @@
     {
       "key": "A5",
       "level": "facil",
-      "time_min": 7,
+      "time_min": 8,
       "fn": "leitura_do_dia",
       "elemento": "medo",
       "title": "O serviço que diz não",
-      "story": "**O serviço:** `GET /instavel?elemento=&tentativa=` · **Elemento:** Medo\n\nEste serviço vive sobrecarregado. Na maior parte das vezes ele responde **429** — \"estou ocupado, tente de novo\" — e só às vezes responde **200** com a leitura.\n\n**429 não é erro no seu código.** É um não temporário. Quem desiste na primeira resposta perde um dado que estava lá.\n\nO serviço aceita o parâmetro `tentativa`. Mandar um número diferente a cada vez é o que faz a insistência chegar a algum lugar.\n\n**O defeito:** a função chama uma vez e devolve o que vier — quase sempre o corpo do 429.\n\n**Conserte para que ela:**\n\n1. chame o serviço com `tentativa` igual a 0, depois 1, depois 2, e assim por diante\n2. pare assim que `r.status_code` for **200** e devolva `r.json()`\n3. desista depois de 6 tentativas e devolva `None`\n\nNa vida real você também esperaria o tempo que o cabeçalho `Retry-After` pede. Aqui não: o relógio da aula não tem esse tempo.",
-      "broken_code": "def leitura_do_dia(api, token, elemento):\n    r = api.get(\"/instavel\", params={\"elemento\": elemento}, headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()\n",
+      "story": "**O serviço:** `GET /instavel?elemento=&tentativa=` · **Elemento:** Medo\n\nEste serviço vive sobrecarregado. Quase sempre ele responde **429** — \"estou ocupado, tente de novo\" — e só libera a leitura depois que você insiste.\n\n**429 não é erro no seu código.** É um não temporário. Quem desiste na primeira resposta perde um dado que estava lá.\n\nO laço **já está escrito**, e já manda um número de `tentativa` diferente a cada volta. Falta só uma coisa: ele não olha o que voltou, e devolve `None` mesmo quando deu certo.\n\n**Conserte para que a função:**\n\n1. olhe `r.status_code` a cada volta\n2. quando for **200**, devolva `r.json()` na hora e pare o laço\n3. se as seis voltas acabarem sem 200, devolva `None`\n\n**O que deve sair,** para `\"sangue\"`: um dicionário com `relatorio`, `total_ocorrencias` e `nivel_medio`.\n\nNa vida real você também esperaria o tempo que o cabeçalho `Retry-After` pede. Aqui não: o relógio da aula não tem esse tempo.",
+      "broken_code": "def leitura_do_dia(api, token, elemento):\n    for tentativa in range(6):\n        r = api.get(\"/instavel\",\n                    params={\"elemento\": elemento, \"tentativa\": tentativa},\n                    headers={\"Authorization\": \"Bearer \" + token})\n        # falta olhar o status e devolver quando der 200\n    return None\n",
       "gabarito": "def leitura_do_dia(api, token, elemento):\n    for tentativa in range(6):\n        r = api.get(\"/instavel\",\n                    params={\"elemento\": elemento, \"tentativa\": tentativa},\n                    headers={\"Authorization\": \"Bearer \" + token})\n        if r.status_code == 200:\n            return r.json()\n    return None\n",
       "casos": [
         "(TOKEN, \"sangue\")",
@@ -186,16 +183,17 @@
     {
       "key": "A6",
       "level": "medio",
-      "time_min": 13,
-      "fn": "processar_lote",
+      "time_min": 10,
+      "fn": "avisos_confiaveis",
       "elemento": "orquidea",
-      "title": "O lote inteiro",
-      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Orquídea\n\nAgora o lote inteiro, com as três regras juntas. A fila chega fora de ordem, com avisos forjados, com repetidos, e com o elemento escrito torto: `\" MORTE \"`, com espaço nas pontas e em maiúscula.\n\n**O defeito:** a função já confere a assinatura e já ordena, mas deixa passar o repetido e devolve o elemento sujo do jeito que veio.\n\n**Conserte para que ela, nesta ordem:**\n\n1. descarte o aviso cuja assinatura não bate com o segredo\n2. descarte o repetido, mantendo a **primeira** aparição na fila\n3. limpe o elemento: sem espaço nas pontas, tudo em minúscula\n4. devolva a lista ordenada por `evento_id`\n\nCada item da resposta tem exatamente quatro chaves:\n\n```\n{\n  \"evento_id\": 501,\n  \"id\": 1044,\n  \"elemento\": \"morte\",\n  \"cidade\": \"Aurora\"\n}\n```",
-      "broken_code": "import hashlib\n\ndef processar_lote(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    saida = []\n    for aviso in r.json()[\"itens\"]:\n        conta = hashlib.sha256((str(aviso[\"evento_id\"]) + segredo).encode()).hexdigest()[:10]\n        if conta != aviso[\"assinatura\"]:\n            continue\n        d = aviso[\"dados\"]\n        saida.append({\"evento_id\": aviso[\"evento_id\"], \"id\": d[\"id\"],\n                      \"elemento\": d[\"elemento\"], \"cidade\": d[\"cidade\"]})\n    return sorted(saida, key=lambda x: x[\"evento_id\"])\n",
-      "gabarito": "import hashlib\n\ndef processar_lote(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    saida, vistos = [], []\n    for aviso in r.json()[\"itens\"]:\n        conta = hashlib.sha256((str(aviso[\"evento_id\"]) + segredo).encode()).hexdigest()[:10]\n        if conta != aviso[\"assinatura\"]:\n            continue\n        if aviso[\"evento_id\"] in vistos:\n            continue\n        vistos.append(aviso[\"evento_id\"])\n        d = aviso[\"dados\"]\n        saida.append({\"evento_id\": aviso[\"evento_id\"], \"id\": d[\"id\"],\n                      \"elemento\": d[\"elemento\"].strip().lower(), \"cidade\": d[\"cidade\"]})\n    return sorted(saida, key=lambda x: x[\"evento_id\"])\n",
+      "title": "A assinatura não bate",
+      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Orquídea\n\nQualquer um que descubra o endereço pode mandar um aviso falso. Para separar o verdadeiro do forjado, o Arquivo e quem envia combinaram um **segredo**.\n\nQuem envia faz uma conta com o segredo e manda o resultado no campo `assinatura`. Quem recebe refaz a mesma conta. **Se os dois não baterem, o aviso é ignorado.**\n\nA conta já está pronta, na função `assinatura_esperada` no topo do código. **Você não precisa entender o que tem dentro dela** — basta usá-la:\n\n```\nesperada = assinatura_esperada(aviso[\"evento_id\"], segredo)\n```\n\nO segredo chega como argumento da função, nunca escrito dentro do código — é o que a aula chama de variável de ambiente.\n\n**O defeito:** a função calcula `esperada` e **nunca compara** com nada. Todo aviso entra, inclusive o forjado.\n\n**Conserte para que a função:**\n\n1. calcule a `esperada` de cada aviso\n2. compare com o campo `assinatura` daquele aviso\n3. só guarde o `evento_id` quando as duas forem iguais\n\n**O que deve sair:** a fila tem 30 linhas, e 5 delas vêm com assinatura forjada. Com o segredo certo, sobram 25.",
+      "broken_code": "import hashlib\n\ndef assinatura_esperada(evento_id, segredo):\n    \"\"\"Já está pronta. Devolve a assinatura que o aviso deveria ter.\"\"\"\n    return hashlib.sha256((str(evento_id) + segredo).encode()).hexdigest()[:10]\n\ndef avisos_confiaveis(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    confiaveis = []\n    for aviso in r.json()[\"itens\"]:\n        esperada = assinatura_esperada(aviso[\"evento_id\"], segredo)\n        confiaveis.append(aviso[\"evento_id\"])\n    return confiaveis\n",
+      "gabarito": "import hashlib\n\ndef assinatura_esperada(evento_id, segredo):\n    \"\"\"Já está pronta. Devolve a assinatura que o aviso deveria ter.\"\"\"\n    return hashlib.sha256((str(evento_id) + segredo).encode()).hexdigest()[:10]\n\ndef avisos_confiaveis(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    confiaveis = []\n    for aviso in r.json()[\"itens\"]:\n        esperada = assinatura_esperada(aviso[\"evento_id\"], segredo)\n        if esperada == aviso[\"assinatura\"]:\n            confiaveis.append(aviso[\"evento_id\"])\n    return confiaveis\n",
       "casos": [
         "(TOKEN, \"orquidea-13\")",
-        "(TOKEN, \"segredo-errado\")"
+        "(TOKEN, \"segredo-errado\")",
+        "(TOKEN, \"\")"
       ],
       "limites": {
         "max_chamadas": 2,
@@ -206,13 +204,13 @@
       "modo": "api",
       "exemplos_src": [
         {
-          "call": "processar_lote(api, TOKEN, \"segredo-errado\")"
+          "call": "avisos_confiaveis(api, TOKEN, \"orquidea-13\")"
         }
       ],
       "examples": [
         {
-          "call": "processar_lote(api, TOKEN, \"segredo-errado\")",
-          "expected": "[{'evento_id': 505, 'id': 1029, 'elemento': 'sangue', 'cidade': 'Vilarejo do Sino'}, {'evento_id': 510, 'id': 1033, 'elemento': 'medo', 'cidade': 'Vilarejo do Sino'}, {'evento_id': 515, 'id': 1043, 'elemento': 'morte', 'cidade': 'Vilarejo do Sino'}, {'evento_id': 520, 'id': 1045, 'elemento': 'medo', 'cidade': 'Porto Velho das Chaves'}]"
+          "call": "avisos_confiaveis(api, TOKEN, \"orquidea-13\")",
+          "expected": "[517, 509, 513, 501, 521, 501, 504, 502, 511, 512, 503, 514, 516, 504, 518, 519, 522, 523, 524, 506, 502, 503, 507, 506, 508]"
         }
       ]
     }
