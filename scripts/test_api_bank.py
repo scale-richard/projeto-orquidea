@@ -18,7 +18,7 @@ Pré-requisitos (dois servidores locais):
     python3 -m http.server 8766 -d legado &       # a v1 em :8766
     python3 scripts/test_api_bank.py
 """
-import asyncio, json, pathlib, sys
+import asyncio, json, os, pathlib, sys
 from playwright.async_api import async_playwright
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent / 'src' / 'dados'
@@ -27,7 +27,10 @@ APP = 'http://localhost:8766/index.html?demo'
 # O dossiê guarda `base: "/api"`, que em produção é a função serverless do mesmo
 # domínio. Aqui a página vem da :8766 e a API está na :8899, e o XHR dentro do
 # worker não resolve caminho relativo — então a suíte usa o endereço absoluto.
-BASE = 'http://localhost:8899/api'
+BASE = os.environ.get('ORDEM_API', 'http://localhost:8899/api')
+# ORDEM_API aponta a suíte para outra API. Serve para a pergunta que importa na
+# véspera: não "passa na minha máquina", e sim "passa contra o que está no ar".
+#     ORDEM_API=https://projeto-orquidea.vercel.app/api python3 scripts/test_api_bank.py
 
 ALTERNATIVAS = {
     'A1': 'def ids_dos_avisos(api, token, tipo):\n'
