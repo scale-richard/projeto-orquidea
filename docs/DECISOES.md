@@ -324,3 +324,72 @@ tentativa extra e estreita demais para improvisar um laço.
 reserva): o código quebrado reprova, o gabarito passa, uma solução escrita de
 outro jeito passa, a burla do número decorado é barrada pelo `min_chamadas`, e
 os exemplos visíveis batem com o que a API devolve.
+
+## 18. O degrau do serviço instável virou fixo
+
+**Problema.** O endpoint `/instavel` sorteava a recusa no relógio: respondia 200 quando
+`floor(agora/1000) % 3 == 0` e 429 no resto. A intenção era simular um serviço
+sobrecarregado de verdade. O efeito na correção era outro.
+
+Numa ocorrência cujo código quebrado chama **uma vez só**, as três chamadas do julgamento
+caem no mesmo segundo — mesma marca, mesmo resultado para as três. Então o código que não
+repete passava inteiro em uma de cada três correções. Foi assim que a suíte pegou: `A5`
+reprovou com "quebrado reprova" falhando, e o parecer do código quebrado dizia "Passou em 3
+cenários contra a API".
+
+A consequência real é pior que um teste instável. Dois agentes com o mesmo código errado
+receberiam notas diferentes conforme o segundo em que a apuração rodou, e o laudo de um
+deles diria que está certo.
+
+**Decisão.** O degrau passa a ser fixo: `/instavel` recusa até `tentativa` chegar a 2.
+Quem não insiste reprova sempre; quem insiste passa sempre. A ocorrência ganhou
+`min_chamadas: 2`, que barra pular direto para o número que funciona sem reprovar nenhum
+laço que de fato repete — um laço que começa em 0 faz três chamadas, um que começa em 1 faz
+duas, e os dois passam.
+
+**O que se perde.** O endpoint deixa de imitar a aleatoriedade de um serviço real. É uma
+troca consciente: a aula precisa que a mesma resposta receba sempre o mesmo parecer, e um
+mock que ensina a repetir já ensinou o que tinha para ensinar.
+
+**O que isso diz sobre o teste.** Nenhuma rodada manual pegaria isso com confiança — em dois
+terços das tentativas o comportamento parecia correto. Quem pegou foi a suíte, que afirma
+explicitamente *o código quebrado reprova* em vez de só conferir se o gabarito passa.
+
+## 19. A trilha virou webhooks, e o enunciado ganhou lista e bloco
+
+**Problema.** A aula 15 (*APIs e Webhooks*) trocou o assunto: saiu consumir endpoint, entrou
+receber aviso automático. E trouxe quatro ideias que a trilha da aula 14 não cobria —
+idempotência, assinatura com segredo, status como recibo, e a diferença entre o que o aviso
+carrega e o que a API confirma.
+
+Dois endpoints que já existiam no `api/ordem.js` desde a v1 cobriam quase tudo:
+`/webhooks/eventos`, com fila fora de ordem e duplicados exatos, e `/instavel`, com 429 e
+`Retry-After`. Eles tinham sido cortados da trilha da aula 14 por serem avançados demais —
+e a aula 15 os tornou exatamente o programa do dia.
+
+**O que faltava na API.** Duas coisas, e as duas eram as que transformam slide em
+comportamento:
+
+- **assinatura.** Sem um campo que confira contra um segredo, a lição de autenticação de
+  webhook não tem como ser cobrada. Cada evento ganhou `assinatura`, e um a cada cinco chega
+  com uma que não bate.
+- **nível defasado.** "O webhook avisa, a API confirma" só vira exercício se o que o aviso
+  carrega **puder estar errado**. Um aviso a cada três passou a carregar o nível de quando
+  foi disparado, diferente do nível atual da ocorrência. Sem isso, ler de dentro do aviso
+  daria a mesma resposta que consultar a ficha, e a ocorrência não ensinaria nada.
+
+**Decisão sobre o formato.** Os enunciados passaram a trazer a cara do JSON e os passos
+numerados, o que exigiu ensinar os dois renderizadores — o papel 3D (`src/cenas/mesa.ts`) e
+a tela (`src/componentes/ui.tsx`) — a entender bloco cercado e lista. Trinta linhas em cada,
+em vez de um analisador de markdown de verdade com a dependência e o bundle que ele traz.
+
+**Medição.** Partida de demonstração aberta de ponta a ponta com host, agente e telão:
+registro 3D com o JSON inteiro e os três passos alinhados, telão com o mesmo bloco legível,
+nenhum erro de página nas três telas. Na primeira tentativa a lista saiu como parágrafo
+corrido (faltava linha em branco antes dela) e o JSON cortava na margem do papel — as duas
+regras estão escritas em `docs/DESAFIOS.md` para a próxima ocorrência nascer certa.
+
+**Cinco fáceis e uma média, não quatro e duas.** O assunto é novo e a turma vinha de uma
+trilha que pesou. A trilha segue o resumo da própria aula — *webhook avisa, API confirma,
+status code responde, segredo prova, id evita repetir* —, uma ocorrência fácil por frase, e
+a média junta as três regras de processamento num lote só.

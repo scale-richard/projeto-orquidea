@@ -162,7 +162,8 @@ qualquer chamada, em qualquer máquina, hoje e no dia 28**. Isso é o que torna 
 tanto o cache quanto comparar o comportamento de dois códigos.
 
 Exige `Authorization: Bearer <token>` e responde 401 com o motivo escrito no corpo. Tem
-paginação, filtros por elemento e cidade, e um endpoint instável usado por uma das reservas.
+paginação, filtros por elemento e cidade, uma fila de webhooks com avisos assinados,
+repetidos e sujos, e um endpoint instável que recusa até o cliente insistir.
 
 Em desenvolvimento, `npm run api` sobe o mesmo arquivo em `:8899` e o Vite faz proxy de
 `/api` para lá — **o código que o agente escreve não muda** entre a sua máquina e a produção.

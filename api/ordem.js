@@ -1,5 +1,11 @@
 // API da Ordem — arquivo de ocorrências (mock funcional, determinístico)
+import { createHash } from 'node:crypto';
+
 const TOKEN = 'ORDO-2026';
+// Segredo combinado com quem envia os avisos. Vai para o enunciado da
+// ocorrência como argumento da função, nunca escrito dentro do código do
+// aluno — é o que a aula 15 chama de variável de ambiente.
+const SEGREDO = 'orquidea-13';
 const ELEMENTOS = ['sangue', 'morte', 'conhecimento', 'energia', 'medo'];
 const CIDADES = ['Aurora', 'Caldeira', 'Vilarejo do Sino', 'Porto Velho das Chaves'];
 const PATENTES = ['recruta', 'agente', 'investigador'];
@@ -41,16 +47,36 @@ function agentes() {
   return [...m.values()].map(a => ({ ...a, cidades: [...a.cidades].sort() })).sort((x, y) => x.nome.localeCompare(y.nome));
 }
 
+// A conta que quem envia faz com o segredo, e que quem recebe refaz para
+// saber se o aviso é legítimo. Sem isso, qualquer um que descubra a URL manda
+// um POST igual.
+const assinar = (eventoId, segredo) =>
+  createHash('sha256').update(String(eventoId) + segredo).digest('hex').slice(0, 10);
+
 // eventos de webhook: fora de ordem, com duplicados e campos sujos
 function eventos() {
   const r = rng(77), evs = [];
   for (let i = 1; i <= 24; i++) {
     const o = ITENS[Math.floor(r() * ITENS.length)];
+    const eventoId = 500 + i;
+    // Um aviso a cada cinco chega com assinatura que não bate — remetente
+    // que não conhece o segredo, ou aviso adulterado no caminho.
+    const forjado = i % 5 === 0;
+    // O aviso carrega o nível de quando ele foi disparado. Em um a cada três,
+    // a ocorrência mudou desde então: é por isso que o aviso avisa e a API
+    // confirma. Quem lê o nível de dentro do aviso lê um valor velho.
+    const defasado = i % 3 === 0;
     evs.push({
-      evento_id: 500 + i,
+      evento_id: eventoId,
       tipo: r() > 0.2 ? 'ocorrencia.aberta' : 'ocorrencia.encerrada',
       recebido_em: `2026-10-2${Math.floor(r() * 9)}T${String(Math.floor(r() * 24)).padStart(2, '0')}:00:00Z`,
-      dados: { id: o.id, elemento: ' ' + o.elemento.toUpperCase() + ' ', cidade: o.cidade, nivel: o.nivel }
+      assinatura: forjado ? assinar(eventoId, 'segredo-errado') : assinar(eventoId, SEGREDO),
+      dados: {
+        id: o.id,
+        elemento: ' ' + o.elemento.toUpperCase() + ' ',
+        cidade: o.cidade,
+        nivel: defasado ? Math.max(1, o.nivel - 1) : o.nivel
+      }
     });
   }
   const dup = evs.slice(0, 6).map(e => ({ ...e }));       // duplicados exatos
@@ -125,12 +151,28 @@ export default (req, res) => {
     return json(res, 200, { total: lista.length, itens: lista });
   }
 
-  // instável: responde 429 na maior parte das tentativas, com Retry-After
+  // Instável: recusa com 429 e Retry-After até o cliente insistir.
+  //
+  // O degrau é fixo — só libera de `tentativa` 2 em diante — e não sorteado no
+  // relógio, como era antes. Com sorteio, quem chamava uma vez só acertava em
+  // uma de cada três correções: o código que não repete passava, e o mesmo
+  // aluno reprovava ou passava conforme o segundo em que a nota saiu. Nota que
+  // depende de sorte não é nota. Aqui, não insistir reprova sempre e insistir
+  // passa sempre; quem tenta pular direto para o número certo é barrado pelo
+  // `min_chamadas` da ocorrência.
   if (rota === '/instavel') {
-    const marca = Math.floor(Date.now() / 1000) + (q.get('tentativa') ? Number(q.get('tentativa')) : 0);
-    if (marca % 3 !== 0)
-      return json(res, 429, { erro: 'limite_excedido', detalhe: 'Aguarde e tente de novo.' }, { 'retry-after': '1' });
-    return json(res, 200, { relatorio: 'Leituras do dia', total_ocorrencias: ITENS.length, nivel_medio: +(ITENS.reduce((s, o) => s + o.nivel, 0) / ITENS.length).toFixed(2) });
+    const tentativa = Number(q.get('tentativa') || 0);
+    if (!Number.isFinite(tentativa) || tentativa < 2)
+      return json(res, 429, { erro: 'limite_excedido', detalhe: 'Serviço ocupado. Aguarde e tente de novo.' }, { 'retry-after': '1' });
+    const elemento = q.get('elemento');
+    if (elemento && !ELEMENTOS.includes(elemento))
+      return json(res, 422, { erro: 'parametro_invalido', campo: 'elemento', aceitos: ELEMENTOS });
+    const alvo = elemento ? ITENS.filter(o => o.elemento === elemento) : ITENS;
+    return json(res, 200, {
+      relatorio: elemento ? `Leituras do dia — ${elemento}` : 'Leituras do dia',
+      total_ocorrencias: alvo.length,
+      nivel_medio: +(alvo.reduce((s, o) => s + o.nivel, 0) / alvo.length).toFixed(2)
+    });
   }
 
   if (rota === '/webhooks/eventos') return json(res, 200, { total: EVENTOS.length, itens: EVENTOS });

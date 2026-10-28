@@ -10,7 +10,7 @@ Onde o projeto está, o que ficou de fora e por quê. A arquitetura mora em
 
 | Área | Situação |
 |---|---|
-| Trilha | seis ocorrências + duas reservas, jogadas de ponta a ponta com gabarito e com o código quebrado |
+| Trilha | seis ocorrências, jogadas de ponta a ponta com gabarito e com o código quebrado |
 | Julgamento | por comportamento, com contagem de chamadas; 50 agentes em A4 em 18 s |
 | Online | Supabase com RLS, Realtime, sessão anônima; sala por código de quatro letras |
 | Publicação | Vercel, com `/api` como função serverless do mesmo projeto |

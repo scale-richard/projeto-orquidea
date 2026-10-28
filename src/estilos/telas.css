@@ -155,6 +155,16 @@
 .tv-story{font-size:clamp(1rem,calc(var(--u)*1.6),1.5rem);max-width:46ch;margin:calc(var(--u)*1.2) 0 0;color:var(--bone-2)}
 .tv-painel{background:linear-gradient(100deg, rgba(7,6,10,.82) 60%, rgba(7,6,10,0));padding:calc(var(--u)*2) calc(var(--u)*3) calc(var(--u)*2) 0;border-left:2px solid var(--crimson);padding-left:calc(var(--u)*1.6)}
 .tv-painel .tv-story p{margin:0 0 .5em}
+.tv-story ol,.tv-story ul{margin:0 0 .5em;padding-left:1.3em}
+.tv-story li{margin:0 0 .25em}
+.tv-story .bloco{margin:0 0 .5em;padding:.4em .6em;background:rgba(0,0,0,.35);border-left:2px solid var(--crimson);overflow-x:auto}
+.tv-story .bloco code{font-family:var(--mono);font-size:.78em;line-height:1.5;white-space:pre;color:var(--bone-2)}
+/* O enunciado inteiro é trabalho de cada agente, na tela dele. O telão mostra
+   a chamada e a cara do JSON, que é o que vale olhar junto — e desvanece o
+   resto em vez de cortar no rodapé, que é o que parecia defeito. */
+.tv-story{max-height:62vh;overflow:hidden;
+  -webkit-mask-image:linear-gradient(#000 82%,transparent);
+  mask-image:linear-gradient(#000 82%,transparent)}
 .ring{position:relative;width:clamp(150px,calc(var(--u)*18),270px);aspect-ratio:1}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:8}

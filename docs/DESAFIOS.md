@@ -4,123 +4,110 @@
 > costuma tropeçar. Os gabaritos não estão aqui — eles vivem em
 > `src/dados/desafios.json`, que nunca entra no build.
 
-Seis ocorrências na trilha, duas de reserva. Cada uma é uma função que **já existe e está
-quebrada de um jeito específico** — nunca uma função em branco. Consertar código alheio é
-mais perto do trabalho real do que escrever do zero, e dá a todo mundo o mesmo ponto de
+Seis ocorrências, todas sobre a fila de webhooks. Cada uma é uma função que **já existe e
+está quebrada de um jeito específico** — nunca uma função em branco. Consertar código alheio
+é mais perto do trabalho real do que escrever do zero, e dá a todo mundo o mesmo ponto de
 partida, independente de velocidade de digitação.
 
-**A trilha é calibrada pela aula 14** (*IA e Dados — API*), e não vai um passo além dela. A
-aula cobriu: anatomia da URL, rota e parâmetro, parâmetro de consulta (`?chave=valor`) e de
-rota (`/itens/1`), verbos, códigos de status, JSON como dicionário Python, `requests.get()` e
-`try/except`. Não cobriu paginação, agregação entre páginas, cruzamento de endpoints nem
-repetição de tentativa — e por isso **nada disso é cobrado**. A trilha anterior pedia as
-quatro coisas e afundava a turma já nas "fáceis"; esta pede uma ideia nova por ocorrência.
+**A trilha segue o resumo da própria aula 15**, na ordem em que ele aparece no slide:
 
-| # | Ocorrência | Elemento | Nível | Tempo | Defeito | Ideia nova |
-|---|---|---|---|---|---|---|
-| A1 | O painel mudo | Conhecimento | recruta | 5 min | lê a resposta sem `.json()` | resposta ≠ conteúdo |
-| A2 | A ficha que não abre | Morte | recruta | 6 min | id mandado como `?id=` | parâmetro de rota |
-| A3 | O filtro que não filtra | Energia | recruta | 6 min | URL na mão, parâmetro errado | `params=` |
-| A4 | A ocorrência que não existe | Sangue | recruta | 7 min | assume 200 e quebra no 404 | `status_code` |
-| A5 | Credencial recusada | Medo | agente | 9 min | cabeçalho sem `Bearer` | autenticação + 401 |
-| A6 | O mapa do elemento | Orquídea | agente | 12 min | sobrescreve em vez de somar | percorrer a lista do JSON |
+> Webhook avisa. API confirma. Status code responde. Segredo prova. Id evita repetir.
 
-Toda ocorrência resolve-se com **uma única chamada** `api.get(...)`. O limite é
-`max_chamadas: 2` (folga para uma tentativa extra) e `min_chamadas: 1` — que existe para
-barrar o atalho de devolver o número decorado.
+Cinco frases, cinco ocorrências fáceis, uma por ideia. A sexta junta as três regras de
+processamento num lote só. Cinco fáceis e uma média, e não quatro e duas: o assunto é novo
+e a turma vinha de uma trilha que pesou, então o degrau único no fim é mais seguro que dois.
 
-## A1 · O painel mudo
+| # | Ocorrência | Elemento | Tempo | Defeito | Ideia nova |
+|---|---|---|---|---|---|
+| A1 | Os avisos chegaram | Conhecimento | 5 min | devolve `dados.id` no lugar de `evento_id` | o aviso tem id próprio |
+| A2 | O aviso está velho | Morte | 7 min | lê o nível de dentro do aviso | o webhook avisa, a API confirma |
+| A3 | A assinatura não bate | Energia | 7 min | faz a conta e não compara | o segredo prova |
+| A4 | O mesmo aviso duas vezes | Sangue | 6 min | aceita toda chegada | o id evita repetir |
+| A5 | O serviço que diz não | Medo | 7 min | chama uma vez e desiste | 429 não é erro seu |
+| A6 | O lote inteiro | Orquídea | 13 min | não deduplica e não limpa o campo | as três regras juntas |
 
-**Sintoma:** a API responde 200 e a tela quebra mesmo assim.
-**Cobra:** entender que `api.get(...)` devolve a *resposta*, e o conteúdo vem de `.json()`.
+45 minutos de relógio somados. O enunciado de cada uma traz a **cara do JSON** e o que fazer
+em **passos numerados** — não por enfeite: enunciado que vira parágrafo corrido não é lido
+sob relógio, e o agente já tem um bug para decifrar.
 
-O código quebrado faz `r["total"]` direto na resposta e levanta `TypeError`. É a ocorrência
-de aquecimento: uma linha, um conceito — o que a aula chamou de "JSON vira dicionário".
+## A1 · Os avisos chegaram
 
-**Casos ocultos:** um, com o token válido. **Limite:** 1 a 2 chamadas.
+**Sintoma:** a lista sai com números, mas são os números errados.
+**Cobra:** separar o id **do aviso** do id **da ocorrência de que ele fala**.
 
-## A2 · A ficha que não abre
+Todo aviso tem `evento_id` e `dados.id`, e os dois são inteiros de quatro dígitos. É a
+confusão que torna o resto da trilha impossível: sem distinguir os dois, não há como
+deduplicar depois. Por isso vem primeiro, e por isso é a mais curta.
 
-**Sintoma:** 422 ao abrir uma ocorrência pelo id.
-**Cobra:** distinguir parâmetro de rota de parâmetro de consulta.
+**Casos ocultos:** os dois tipos de evento. **Atalho fechado:** decorar a lista do exemplo
+não passa — `min_chamadas: 1` exige falar com a API, e o outro tipo tem outra resposta.
 
-O código manda `params={"id": 1002}`; a rota `/ocorrencias` não conhece `id` e devolve 422
-dizendo quais parâmetros aceita. O id dessa busca entra no caminho: `/ocorrencias/1002` — o
-mesmo `/itens/{id}` que a turma escreveu em FastAPI na aula.
+## A2 · O aviso está velho
 
-**Casos ocultos:** quatro ids que existem, incluindo as pontas do arquivo (1001 e 1055).
+**Sintoma:** o nível devolvido não é o nível que está na ficha da ocorrência.
+**Cobra:** ir confirmar na fonte em vez de confiar no que o aviso carrega.
 
-## A3 · O filtro que não filtra
+Um aviso a cada três chega com o nível defasado — a ocorrência mudou depois que ele saiu.
+Isso é comportamento, não texto de slide: quem lê de dentro do aviso **reprova de verdade**.
+É a ocorrência que mais ensina da trilha, e a única com duas chamadas.
 
-**Sintoma:** 422 e quebra logo em seguida.
-**Cobra:** usar `params=` em vez de concatenar a URL na mão.
+**Casos ocultos:** cinco, dois com aviso defasado, dois em dia, e um `evento_id` que não
+existe na fila e precisa devolver `None`.
 
-O código monta `"/ocorrencias?element=" + elemento`: nome de parâmetro errado (a API aceita
-`elemento`). O corpo do 422 **lista os parâmetros aceitos** — a correção está na própria
-mensagem de erro, e a aba *testar evidências* mostra esse corpo inteiro. É a ocorrência que
-ensina a ler o erro antes de adivinhar.
+## A3 · A assinatura não bate
 
-**Casos ocultos:** os cinco elementos. **Atalho fechado:** decorar as cinco contagens não
-passa, porque `min_chamadas: 1` exige falar com a API.
+**Sintoma:** aviso forjado entra junto com os verdadeiros.
+**Cobra:** refazer a conta com o segredo e comparar.
 
-## A4 · A ocorrência que não existe
+A linha do `hashlib` já vem escrita no código quebrado — o defeito é que `conta` é calculada
+e nunca usada. A correção é um `if`. O segredo chega como **argumento da função**, nunca
+escrito dentro do código, que é o que a aula chama de variável de ambiente.
 
-**Sintoma:** funciona com id bom, derruba o programa com id inexistente.
-**Cobra:** olhar `r.status_code` antes de ler o conteúdo.
+**Casos ocultos:** três segredos. O segundo é `"segredo-errado"`, e com ele os únicos avisos
+que "batem" são exatamente os quatro forjados — a resposta inverte, e quem decorou a lista do
+exemplo reprova aqui.
 
-Metade da aula 14 é a tabela de status. Aqui ela vira comportamento: 404 devolve `None`, não
-uma exceção. Serve tanto `if r.status_code == 404` quanto `if not r.ok` — a validação é por
-comportamento, não por forma.
+## A4 · O mesmo aviso duas vezes
 
-**Casos ocultos:** cinco ids, três deles fora do arquivo (9999, 1058 e 1).
+**Sintoma:** a lista sai maior do que a quantidade de avisos distintos.
+**Cobra:** idempotência — guardar o que já passou e ignorar a repetição.
 
-## A5 · Credencial recusada
+Seis avisos da fila chegam duas vezes, cópias exatas, como acontece quando quem envia não
+recebeu o 200 e tentou de novo. A correção é uma condição a mais no `if` que já existe.
 
-**Sintoma:** tudo volta 401, mesmo com o token certo em mãos.
-**Cobra:** `Authorization: Bearer <token>` e tratar o 401 em vez de quebrar.
+**A armadilha protegida:** resolver com `set`. Funciona para tirar repetido e **destrói a
+ordem de chegada**, que é o que a ocorrência pede. A suíte verifica que essa solução reprova.
 
-A autenticação apareceu de relance na aula (um slide de `HTTPBasicAuth`), então o enunciado
-entrega o formato exato do cabeçalho — a ocorrência cobra aplicá-lo, não descobri-lo. É o
-primeiro "médio" porque pede **duas coisas**: consertar o cabeçalho e tratar a recusa.
+**Casos ocultos:** os dois tipos de evento.
 
-**O tropeço clássico, visto em sala:** o agente implementa só a metade fácil
-(`if status == 401: return None`) e não corrige o cabeçalho. A função passa a devolver `None`
-para tudo, e o tratamento de erro que ele acabou de escrever é justamente o que esconde a
-pista.
+## A5 · O serviço que diz não
 
-**A armadilha protegida:** quem escreve `"Bearer ORDO-2026"` na mão passa no exemplo visível
-e reprova nos casos ocultos `TOKEN_ERRADO` e `TOKEN_VAZIO`, que precisam devolver `None`.
+**Sintoma:** a função devolve o corpo do 429 como se fosse a leitura.
+**Cobra:** entender que 429 é um não temporário, e insistir.
 
-**Casos ocultos:** token válido, token errado, token vazio.
+O serviço recusa até o cliente insistir: só responde 200 de `tentativa: 2` em diante. O
+degrau é **fixo de propósito** — ver a decisão 18, abaixo.
 
-## A6 · O mapa do elemento
+**A armadilha protegida:** pular direto para o número que funciona. `min_chamadas: 2` barra
+a chamada única sem reprovar nenhum laço que de fato repete.
 
-**Sintoma:** o relatório sai com `1` em toda cidade.
-**Cobra:** percorrer a lista de dentro do JSON e acumular por chave.
+**O que a ocorrência não cobra:** esperar o tempo do `Retry-After`. Numa correção de trinta
+agentes, três casos cada, dormir um segundo por tentativa custaria minutos de aula. O
+enunciado diz isso em voz alta em vez de fingir que o cabeçalho não existe.
 
-A busca e o laço já estão prontos e corretos; a linha errada é `mapa[cidade] = 1`, que
-escreve em vez de somar. É o primeiro exercício em que a resposta da API vira **estrutura de
-dados** — a ponte natural para a aula de Pandas que vem depois.
+**Casos ocultos:** três elementos, cada um com uma leitura diferente.
 
-**Detalhe proposital:** nem todo elemento aparece nas quatro cidades. Quem inicializa o
-dicionário com as quatro na mão passa num caso e reprova em outro.
+## A6 · O lote inteiro
 
-**Casos ocultos:** os cinco elementos. Cada um cabe em uma página só (`limite=50`), então
-paginação não entra aqui.
+**Sintoma:** repetido passa e o elemento sai `" MORTE "`, com espaço e em maiúscula.
+**Cobra:** as três regras de A3, A4 e um saneamento, na ordem certa, sobre o mesmo lote.
 
-## As reservas
+A conferência de assinatura e a ordenação já vêm prontas — faltam a deduplicação e a limpeza
+do campo. Fecha a trilha porque é o formato do trabalho real: não um conceito novo, e sim
+vários conceitos conhecidos aplicados juntos sobre dados sujos.
 
-Entram quando a turma anda mais rápido que o previsto, ou substituem uma ocorrência que já
-foi gasta na explicação. Estão no mesmo nível da trilha — reserva não é castigo.
-
-**R1 · A chamada da patente** (Conhecimento, 6 min, fácil) — `/agentes?patente=` responde 200
-e o código quebra com `KeyError`, porque lê `["agentes"]` e o envelope se chama `itens`. Cobra
-olhar a forma real do JSON em vez de supor o nome do campo. É também o único contato com um
-segundo endpoint.
-
-**R2 · A conta que parou no dez** (Sangue, 8 min, médio) — a contagem devolve 10 para qualquer
-nível, porque conta `len(itens)` em vez de ler `total`. O filtro está certo; o erro é confundir
-*a página* com *o resultado*. Mostra que existe paginação sem exigir que ninguém a resolva.
+**Casos ocultos:** dois segredos. Com o errado, sobram só os quatro forjados — o que também
+prova que a conferência de assinatura continua valendo dentro do lote.
 
 ## Criar uma ocorrência nova
 
@@ -131,16 +118,35 @@ Cada entrada de `src/dados/desafios.json` precisa de:
 | `key`, `title` | identificador e nome na tela |
 | `elemento`, `level`, `time_min` | estética, multiplicador de pontos e relógio |
 | `fn` | nome da função que o agente deve entregar |
-| `story` | o enunciado, em markdown — é o que vai para o registro 3D e para o telão |
+| `story` | o enunciado — é o que vai para o registro 3D e para o telão |
 | `broken_code` | o código avariado que o agente recebe |
 | `gabarito` | a versão correta, usada só para comparar comportamento |
 | `examples` | os exemplos visíveis, com `call` e `expected` |
 | `casos` | as chamadas ocultas do julgamento, como tuplas de argumentos em texto |
 | `limites` | `max_chamadas`, `min_chamadas`, `limite_max` — o que impede a burla |
 
-Os nomes `TOKEN`, `TOKEN_ERRADO` e `TOKEN_VAZIO` estão disponíveis dentro de `casos` e
-`examples`. Depois de mexer na API, rode `python scripts/regen_examples.py` para regerar os
-valores esperados.
+Os nomes `TOKEN`, `TOKEN_ERRADO` e `TOKEN_VAZIO` estão disponíveis dentro de `casos`; em
+`examples`, só `TOKEN` e `TOKEN_ERRADO`. Depois de mexer na API, rode
+`python scripts/regen_examples.py` para regerar os valores esperados.
+
+**O markdown que o `story` aceita** é de bolso, e os dois renderizadores — o papel 3D em
+`src/cenas/mesa.ts` e a tela em `src/componentes/ui.tsx` — entendem exatamente o mesmo
+conjunto:
+
+| Marcação | Vira |
+|---|---|
+| `**negrito**` | destaque com tarja dourada |
+| `` `código` `` | trecho monoespaçado |
+| linha em branco | parágrafo novo |
+| ``` cercando linhas | bloco monoespaçado, sem reflow — para mostrar a cara do JSON |
+| `1. ` / `- ` em todas as linhas de um bloco | lista numerada ou com marcador |
+
+Duas regras que economizam uma rodada de tentativa e erro:
+
+1. a lista precisa de **linha em branco antes** — sem ela, a frase que a introduz entra no
+   mesmo bloco, a lista não é reconhecida e tudo vira um parágrafo corrido;
+2. o bloco **não quebra linha**: no papel do registro, linha com mais de ~40 caracteres sai
+   cortada na margem. Quebre o JSON em várias linhas em vez de deixá-lo numa só.
 
 ## Conferir a trilha
 
@@ -159,7 +165,7 @@ Duas ferramentas, com propósitos diferentes:
   python3 scripts/test_api_bank.py
   ```
 
-  Saída esperada: oito linhas verdes e `Todos os desafios passaram.`
+  Saída esperada: seis linhas verdes e `Todos os desafios passaram.`
 
 **Três regras ao escrever uma ocorrência nova:**
 

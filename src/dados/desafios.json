@@ -1,6 +1,6 @@
 {
-  "trilha": "Projeto Orquídea — API",
-  "versao": 5,
+  "trilha": "Projeto Orquídea — APIs e Webhooks",
+  "versao": 6,
   "api": {
     "base": "/api",
     "token": "ORDO-2026"
@@ -10,14 +10,15 @@
       "key": "A1",
       "level": "facil",
       "time_min": 5,
-      "fn": "total_de_ocorrencias",
+      "fn": "ids_dos_avisos",
       "elemento": "conhecimento",
-      "title": "O painel mudo",
-      "story": "**Endpoint:** `GET /ocorrencias` · **Elemento:** Conhecimento.\n\nO painel do Arquivo não mostra mais o número de ocorrências abertas. A requisição sai, a API responde **200** — e ainda assim a tela quebra.\n\nO que volta de `api.get(...)` é a **resposta**, não o conteúdo. O conteúdo em JSON vira dicionário Python quando você chama `.json()`, e lá dentro existe a chave `total`.\n\n**A função deve:** devolver o `total` de ocorrências do Arquivo.",
-      "broken_code": "def total_de_ocorrencias(api, token):\n    r = api.get(\"/ocorrencias\", headers={\"Authorization\": \"Bearer \" + token})\n    return r[\"total\"]\n",
-      "gabarito": "def total_de_ocorrencias(api, token):\n    r = api.get(\"/ocorrencias\", headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()[\"total\"]\n",
+      "title": "Os avisos chegaram",
+      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Conhecimento\n\nQuando algo muda numa ocorrência, o Arquivo recebe um aviso automático. Ninguém pediu: o aviso chega sozinho. Todos ficam numa fila, dentro de `itens`.\n\nCada aviso tem esta cara:\n\n```\n{\n  \"evento_id\": 517,\n  \"tipo\": \"ocorrencia.aberta\",\n  \"assinatura\": \"eb4c3a7304\",\n  \"dados\": {\n    \"id\": 1027,\n    \"elemento\": \" MORTE \",\n    \"cidade\": \"Vilarejo do Sino\",\n    \"nivel\": 3\n  }\n}\n```\n\nRepare que são **dois números diferentes**: `evento_id` é o id **do aviso**, e `dados.id` é a ocorrência de que ele fala.\n\n**O defeito:** a função devolve o id da ocorrência no lugar do id do aviso.\n\n**Conserte para que ela:**\n\n1. busque a fila em `/webhooks/eventos`\n2. fique só com os avisos do `tipo` pedido\n3. devolva a lista de `evento_id`, na ordem em que chegaram",
+      "broken_code": "def ids_dos_avisos(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    ids = []\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"tipo\"] == tipo:\n            ids.append(aviso[\"dados\"][\"id\"])\n    return ids\n",
+      "gabarito": "def ids_dos_avisos(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    ids = []\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"tipo\"] == tipo:\n            ids.append(aviso[\"evento_id\"])\n    return ids\n",
       "casos": [
-        "(TOKEN,)"
+        "(TOKEN, \"ocorrencia.aberta\")",
+        "(TOKEN, \"ocorrencia.encerrada\")"
       ],
       "limites": {
         "max_chamadas": 2,
@@ -28,34 +29,35 @@
       "modo": "api",
       "exemplos_src": [
         {
-          "call": "total_de_ocorrencias(api, TOKEN)"
+          "call": "ids_dos_avisos(api, TOKEN, \"ocorrencia.encerrada\")"
         }
       ],
       "examples": [
         {
-          "call": "total_de_ocorrencias(api, TOKEN)",
-          "expected": "57"
+          "call": "ids_dos_avisos(api, TOKEN, \"ocorrencia.encerrada\")",
+          "expected": "[509, 504, 502, 512, 503, 504, 520, 522, 502, 503]"
         }
       ]
     },
     {
       "key": "A2",
       "level": "facil",
-      "time_min": 6,
-      "fn": "titulo_da_ocorrencia",
+      "time_min": 7,
+      "fn": "nivel_agora",
       "elemento": "morte",
-      "title": "A ficha que não abre",
-      "story": "**Endpoint:** `GET /ocorrencias/{id}` · **Elemento:** Morte.\n\nClicar numa ocorrência deveria abrir a ficha dela. Em vez disso vem **422** e o código quebra na linha seguinte.\n\nO id dessa rota é **parâmetro de rota**: ele entra no caminho da URL, como em `/ocorrencias/1002` — e não como `?id=1002`. Esta rota não aceita o parâmetro `id`.\n\n**A função deve:** devolver o `titulo` da ocorrência daquele id.",
-      "broken_code": "def titulo_da_ocorrencia(api, token, id_ocorrencia):\n    r = api.get(\"/ocorrencias\", params={\"id\": id_ocorrencia}, headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()[\"titulo\"]\n",
-      "gabarito": "def titulo_da_ocorrencia(api, token, id_ocorrencia):\n    r = api.get(\"/ocorrencias/\" + str(id_ocorrencia), headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()[\"titulo\"]\n",
+      "title": "O aviso está velho",
+      "story": "**A fila:** `GET /webhooks/eventos` · **A ficha:** `GET /ocorrencias/{id}` · **Elemento:** Morte\n\nO aviso diz que **algo mudou**. Ele não diz como a ocorrência está agora: o que ele carrega é uma foto do momento em que foi disparado, e esse momento já passou.\n\nPor isso a regra da aula: **o webhook avisa, a API confirma.** Quem decide pelo que está escrito dentro do aviso decide com um número velho.\n\n**O defeito:** a função lê o nível de dentro do aviso.\n\n**Conserte para que ela:**\n\n1. ache na fila o aviso com aquele `evento_id`\n2. pegue `dados.id`, que é a ocorrência citada\n3. consulte `/ocorrencias/{id}` e devolva o `nivel` que está lá agora\n4. devolva `None` se esse aviso não existir na fila",
+      "broken_code": "def nivel_agora(api, token, evento_id):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"evento_id\"] == evento_id:\n            return aviso[\"dados\"][\"nivel\"]\n    return None\n",
+      "gabarito": "def nivel_agora(api, token, evento_id):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"evento_id\"] == evento_id:\n            ficha = api.get(\"/ocorrencias/\" + str(aviso[\"dados\"][\"id\"]), headers={\"Authorization\": \"Bearer \" + token})\n            return ficha.json()[\"nivel\"]\n    return None\n",
       "casos": [
-        "(TOKEN, 1002)",
-        "(TOKEN, 1037)",
-        "(TOKEN, 1055)",
-        "(TOKEN, 1001)"
+        "(TOKEN, 503)",
+        "(TOKEN, 509)",
+        "(TOKEN, 517)",
+        "(TOKEN, 501)",
+        "(TOKEN, 599)"
       ],
       "limites": {
-        "max_chamadas": 2,
+        "max_chamadas": 3,
         "min_chamadas": 1
       },
       "n_aleatorios": 0,
@@ -63,39 +65,37 @@
       "modo": "api",
       "exemplos_src": [
         {
-          "call": "titulo_da_ocorrencia(api, TOKEN, 1002)"
+          "call": "nivel_agora(api, TOKEN, 503)"
         },
         {
-          "call": "titulo_da_ocorrencia(api, TOKEN, 1037)"
+          "call": "nivel_agora(api, TOKEN, 599)"
         }
       ],
       "examples": [
         {
-          "call": "titulo_da_ocorrencia(api, TOKEN, 1002)",
-          "expected": "'Ocorrência 002'"
+          "call": "nivel_agora(api, TOKEN, 503)",
+          "expected": "3"
         },
         {
-          "call": "titulo_da_ocorrencia(api, TOKEN, 1037)",
-          "expected": "'Ocorrência 037'"
+          "call": "nivel_agora(api, TOKEN, 599)",
+          "expected": "None"
         }
       ]
     },
     {
       "key": "A3",
       "level": "facil",
-      "time_min": 6,
-      "fn": "quantas_do_elemento",
+      "time_min": 7,
+      "fn": "avisos_confiaveis",
       "elemento": "energia",
-      "title": "O filtro que não filtra",
-      "story": "**Endpoint:** `GET /ocorrencias?elemento=&limite=` · **Elemento:** Energia.\n\nO filtro por elemento devolve **422** e nenhuma contagem aparece.\n\nA URL está sendo montada na mão, com o nome do parâmetro errado. Leia o corpo do 422: ele lista os parâmetros aceitos — `pagina`, `limite`, `elemento`, `cidade` e `nivel_min`. Use `params=` e deixe o `requests` montar a URL.\n\n**A função deve:** devolver quantas ocorrências existem daquele elemento (`total`), com `limite=50`.",
-      "broken_code": "def quantas_do_elemento(api, token, elemento):\n    url = \"/ocorrencias?element=\" + elemento + \"&limite=50\"\n    r = api.get(url, headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()[\"total\"]\n",
-      "gabarito": "def quantas_do_elemento(api, token, elemento):\n    r = api.get(\"/ocorrencias\",\n                params={\"elemento\": elemento, \"limite\": 50},\n                headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()[\"total\"]\n",
+      "title": "A assinatura não bate",
+      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Energia\n\nQualquer um que descubra o endereço pode mandar um aviso falso. Para separar o verdadeiro do forjado, o Arquivo e quem envia combinaram um **segredo**.\n\nQuem envia faz uma conta com o segredo e manda o resultado no campo `assinatura`. Quem recebe refaz a mesma conta do seu lado. **Se não bater, o aviso é ignorado.**\n\nA conta já está escrita no código — é a linha do `hashlib`. O segredo chega como argumento, nunca escrito dentro do código.\n\n**O defeito:** a função faz a conta e não compara com nada. Todo aviso entra, inclusive o forjado.\n\n**Conserte para que ela:**\n\n1. calcule a conta para cada aviso\n2. compare com o campo `assinatura` do aviso\n3. devolva só os `evento_id` em que as duas baterem, na ordem em que chegaram",
+      "broken_code": "import hashlib\n\ndef avisos_confiaveis(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    confiaveis = []\n    for aviso in r.json()[\"itens\"]:\n        conta = hashlib.sha256((str(aviso[\"evento_id\"]) + segredo).encode()).hexdigest()[:10]\n        confiaveis.append(aviso[\"evento_id\"])\n    return confiaveis\n",
+      "gabarito": "import hashlib\n\ndef avisos_confiaveis(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    confiaveis = []\n    for aviso in r.json()[\"itens\"]:\n        conta = hashlib.sha256((str(aviso[\"evento_id\"]) + segredo).encode()).hexdigest()[:10]\n        if conta == aviso[\"assinatura\"]:\n            confiaveis.append(aviso[\"evento_id\"])\n    return confiaveis\n",
       "casos": [
-        "(TOKEN, \"sangue\")",
-        "(TOKEN, \"medo\")",
-        "(TOKEN, \"morte\")",
-        "(TOKEN, \"energia\")",
-        "(TOKEN, \"conhecimento\")"
+        "(TOKEN, \"orquidea-13\")",
+        "(TOKEN, \"segredo-errado\")",
+        "(TOKEN, \"\")"
       ],
       "limites": {
         "max_chamadas": 2,
@@ -106,39 +106,29 @@
       "modo": "api",
       "exemplos_src": [
         {
-          "call": "quantas_do_elemento(api, TOKEN, \"sangue\")"
-        },
-        {
-          "call": "quantas_do_elemento(api, TOKEN, \"morte\")"
+          "call": "avisos_confiaveis(api, TOKEN, \"orquidea-13\")"
         }
       ],
       "examples": [
         {
-          "call": "quantas_do_elemento(api, TOKEN, \"sangue\")",
-          "expected": "10"
-        },
-        {
-          "call": "quantas_do_elemento(api, TOKEN, \"morte\")",
-          "expected": "16"
+          "call": "avisos_confiaveis(api, TOKEN, \"orquidea-13\")",
+          "expected": "[517, 509, 513, 501, 521, 501, 504, 502, 511, 512, 503, 514, 516, 504, 518, 519, 522, 523, 524, 506, 502, 503, 507, 506, 508]"
         }
       ]
     },
     {
       "key": "A4",
       "level": "facil",
-      "time_min": 7,
-      "fn": "ficha_ou_nada",
+      "time_min": 6,
+      "fn": "avisos_sem_repetir",
       "elemento": "sangue",
-      "title": "A ocorrência que não existe",
-      "story": "**Endpoint:** `GET /ocorrencias/{id}` · **Elemento:** Sangue.\n\nA busca por id funciona — até alguém digitar um id que não está no Arquivo. Aí a API responde **404** e o programa inteiro cai.\n\nToda resposta traz `r.status_code`. Antes de ler o conteúdo, vale perguntar se ele existe.\n\n**A função deve:** devolver o `titulo` da ocorrência e, quando o id não existir (**404**), devolver `None` em vez de quebrar.",
-      "broken_code": "def ficha_ou_nada(api, token, id_ocorrencia):\n    r = api.get(\"/ocorrencias/\" + str(id_ocorrencia), headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()[\"titulo\"]\n",
-      "gabarito": "def ficha_ou_nada(api, token, id_ocorrencia):\n    r = api.get(\"/ocorrencias/\" + str(id_ocorrencia), headers={\"Authorization\": \"Bearer \" + token})\n    if r.status_code == 404:\n        return None\n    return r.json()[\"titulo\"]\n",
+      "title": "O mesmo aviso duas vezes",
+      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Sangue\n\nQuando o Arquivo fica fora do ar, quem envia **tenta de novo**. Isso evita perder aviso — e cria outro problema: o mesmo aviso chega duas vezes. Se cada chegada virar uma ação, a ação acontece em dobro.\n\nA defesa é o `evento_id`: ele é o mesmo nas duas chegadas. Guarde os que já passaram e ignore a repetição. Processar duas vezes passa a dar o mesmo resultado que processar uma.\n\n**O defeito:** a função aceita toda chegada, então o repetido entra duas vezes.\n\n**Conserte para que ela:**\n\n1. fique só com os avisos do `tipo` pedido\n2. guarde cada `evento_id` só na **primeira** vez que ele aparecer\n3. devolva a lista na ordem em que chegaram",
+      "broken_code": "def avisos_sem_repetir(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    vistos = []\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"tipo\"] == tipo:\n            vistos.append(aviso[\"evento_id\"])\n    return vistos\n",
+      "gabarito": "def avisos_sem_repetir(api, token, tipo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    vistos = []\n    for aviso in r.json()[\"itens\"]:\n        if aviso[\"tipo\"] == tipo and aviso[\"evento_id\"] not in vistos:\n            vistos.append(aviso[\"evento_id\"])\n    return vistos\n",
       "casos": [
-        "(TOKEN, 1010)",
-        "(TOKEN, 9999)",
-        "(TOKEN, 1057)",
-        "(TOKEN, 1058)",
-        "(TOKEN, 1)"
+        "(TOKEN, \"ocorrencia.aberta\")",
+        "(TOKEN, \"ocorrencia.encerrada\")"
       ],
       "limites": {
         "max_chamadas": 2,
@@ -149,80 +139,63 @@
       "modo": "api",
       "exemplos_src": [
         {
-          "call": "ficha_ou_nada(api, TOKEN, 1010)"
-        },
-        {
-          "call": "ficha_ou_nada(api, TOKEN, 9999)"
+          "call": "avisos_sem_repetir(api, TOKEN, \"ocorrencia.encerrada\")"
         }
       ],
       "examples": [
         {
-          "call": "ficha_ou_nada(api, TOKEN, 1010)",
-          "expected": "'Ocorrência 010'"
-        },
-        {
-          "call": "ficha_ou_nada(api, TOKEN, 9999)",
-          "expected": "None"
+          "call": "avisos_sem_repetir(api, TOKEN, \"ocorrencia.encerrada\")",
+          "expected": "[509, 504, 502, 512, 503, 520, 522]"
         }
       ]
     },
     {
       "key": "A5",
-      "level": "medio",
-      "time_min": 9,
-      "fn": "total_com_credencial",
+      "level": "facil",
+      "time_min": 7,
+      "fn": "leitura_do_dia",
       "elemento": "medo",
-      "title": "Credencial recusada",
-      "story": "**Endpoint:** `GET /ocorrencias` · **Elemento:** Medo.\n\nO Arquivo está no ar, mas todo pedido volta **401 não autorizado**. A credencial está sendo enviada — só que não do jeito que a API pede.\n\nO cabeçalho esperado é exatamente `Authorization: Bearer <token>`: a palavra `Bearer`, um espaço, e só então o token.\n\n**A função deve:** devolver o `total` de ocorrências e, se a credencial for recusada (**401**), devolver `None` em vez de quebrar.",
-      "broken_code": "def total_com_credencial(api, token):\n    r = api.get(\"/ocorrencias\", headers={\"Authorization\": token})\n    return r.json()[\"total\"]\n",
-      "gabarito": "def total_com_credencial(api, token):\n    r = api.get(\"/ocorrencias\", headers={\"Authorization\": \"Bearer \" + token})\n    if r.status_code == 401:\n        return None\n    return r.json()[\"total\"]\n",
+      "title": "O serviço que diz não",
+      "story": "**O serviço:** `GET /instavel?elemento=&tentativa=` · **Elemento:** Medo\n\nEste serviço vive sobrecarregado. Na maior parte das vezes ele responde **429** — \"estou ocupado, tente de novo\" — e só às vezes responde **200** com a leitura.\n\n**429 não é erro no seu código.** É um não temporário. Quem desiste na primeira resposta perde um dado que estava lá.\n\nO serviço aceita o parâmetro `tentativa`. Mandar um número diferente a cada vez é o que faz a insistência chegar a algum lugar.\n\n**O defeito:** a função chama uma vez e devolve o que vier — quase sempre o corpo do 429.\n\n**Conserte para que ela:**\n\n1. chame o serviço com `tentativa` igual a 0, depois 1, depois 2, e assim por diante\n2. pare assim que `r.status_code` for **200** e devolva `r.json()`\n3. desista depois de 6 tentativas e devolva `None`\n\nNa vida real você também esperaria o tempo que o cabeçalho `Retry-After` pede. Aqui não: o relógio da aula não tem esse tempo.",
+      "broken_code": "def leitura_do_dia(api, token, elemento):\n    r = api.get(\"/instavel\", params={\"elemento\": elemento}, headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()\n",
+      "gabarito": "def leitura_do_dia(api, token, elemento):\n    for tentativa in range(6):\n        r = api.get(\"/instavel\",\n                    params={\"elemento\": elemento, \"tentativa\": tentativa},\n                    headers={\"Authorization\": \"Bearer \" + token})\n        if r.status_code == 200:\n            return r.json()\n    return None\n",
       "casos": [
-        "(TOKEN,)",
-        "(TOKEN_ERRADO,)",
-        "(TOKEN_VAZIO,)"
+        "(TOKEN, \"sangue\")",
+        "(TOKEN, \"medo\")",
+        "(TOKEN, \"morte\")"
       ],
       "limites": {
-        "max_chamadas": 2,
-        "min_chamadas": 1
+        "max_chamadas": 6,
+        "min_chamadas": 2
       },
       "n_aleatorios": 0,
       "seed": 2026,
       "modo": "api",
       "exemplos_src": [
         {
-          "call": "total_com_credencial(api, TOKEN)"
-        },
-        {
-          "call": "total_com_credencial(api, TOKEN_ERRADO)"
+          "call": "leitura_do_dia(api, TOKEN, \"sangue\")"
         }
       ],
       "examples": [
         {
-          "call": "total_com_credencial(api, TOKEN)",
-          "expected": "57"
-        },
-        {
-          "call": "total_com_credencial(api, TOKEN_ERRADO)",
-          "expected": "None"
+          "call": "leitura_do_dia(api, TOKEN, \"sangue\")",
+          "expected": "{'relatorio': 'Leituras do dia — sangue', 'total_ocorrencias': 10, 'nivel_medio': 2.9}"
         }
       ]
     },
     {
       "key": "A6",
       "level": "medio",
-      "time_min": 12,
-      "fn": "ocorrencias_por_cidade",
+      "time_min": 13,
+      "fn": "processar_lote",
       "elemento": "orquidea",
-      "title": "O mapa do elemento",
-      "story": "**Endpoint:** `GET /ocorrencias?elemento=&limite=` · **Elemento:** Orquídea.\n\nO Arquivo precisa saber **onde** um elemento está se manifestando. A resposta traz a lista em `itens`, e cada item é um dicionário com `cidade` dentro.\n\nO código já busca certo e já percorre a lista — mas escreve `1` em cada cidade que encontra, em vez de somar. Toda cidade termina com 1.\n\n**A função deve:** devolver um dicionário `{cidade: quantidade}` daquele elemento, contando as ocorrências de cada cidade. Use `limite=50` para pegar tudo de uma vez. Cidade sem ocorrência não entra no dicionário.",
-      "broken_code": "def ocorrencias_por_cidade(api, token, elemento):\n    r = api.get(\"/ocorrencias\",\n                params={\"elemento\": elemento, \"limite\": 50},\n                headers={\"Authorization\": \"Bearer \" + token})\n    mapa = {}\n    for o in r.json()[\"itens\"]:\n        mapa[o[\"cidade\"]] = 1\n    return mapa\n",
-      "gabarito": "def ocorrencias_por_cidade(api, token, elemento):\n    r = api.get(\"/ocorrencias\",\n                params={\"elemento\": elemento, \"limite\": 50},\n                headers={\"Authorization\": \"Bearer \" + token})\n    mapa = {}\n    for o in r.json()[\"itens\"]:\n        cidade = o[\"cidade\"]\n        mapa[cidade] = mapa.get(cidade, 0) + 1\n    return mapa\n",
+      "title": "O lote inteiro",
+      "story": "**A fila:** `GET /webhooks/eventos` · **Elemento:** Orquídea\n\nAgora o lote inteiro, com as três regras juntas. A fila chega fora de ordem, com avisos forjados, com repetidos, e com o elemento escrito torto: `\" MORTE \"`, com espaço nas pontas e em maiúscula.\n\n**O defeito:** a função já confere a assinatura e já ordena, mas deixa passar o repetido e devolve o elemento sujo do jeito que veio.\n\n**Conserte para que ela, nesta ordem:**\n\n1. descarte o aviso cuja assinatura não bate com o segredo\n2. descarte o repetido, mantendo a **primeira** aparição na fila\n3. limpe o elemento: sem espaço nas pontas, tudo em minúscula\n4. devolva a lista ordenada por `evento_id`\n\nCada item da resposta tem exatamente quatro chaves:\n\n```\n{\n  \"evento_id\": 501,\n  \"id\": 1044,\n  \"elemento\": \"morte\",\n  \"cidade\": \"Aurora\"\n}\n```",
+      "broken_code": "import hashlib\n\ndef processar_lote(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    saida = []\n    for aviso in r.json()[\"itens\"]:\n        conta = hashlib.sha256((str(aviso[\"evento_id\"]) + segredo).encode()).hexdigest()[:10]\n        if conta != aviso[\"assinatura\"]:\n            continue\n        d = aviso[\"dados\"]\n        saida.append({\"evento_id\": aviso[\"evento_id\"], \"id\": d[\"id\"],\n                      \"elemento\": d[\"elemento\"], \"cidade\": d[\"cidade\"]})\n    return sorted(saida, key=lambda x: x[\"evento_id\"])\n",
+      "gabarito": "import hashlib\n\ndef processar_lote(api, token, segredo):\n    r = api.get(\"/webhooks/eventos\", headers={\"Authorization\": \"Bearer \" + token})\n    saida, vistos = [], []\n    for aviso in r.json()[\"itens\"]:\n        conta = hashlib.sha256((str(aviso[\"evento_id\"]) + segredo).encode()).hexdigest()[:10]\n        if conta != aviso[\"assinatura\"]:\n            continue\n        if aviso[\"evento_id\"] in vistos:\n            continue\n        vistos.append(aviso[\"evento_id\"])\n        d = aviso[\"dados\"]\n        saida.append({\"evento_id\": aviso[\"evento_id\"], \"id\": d[\"id\"],\n                      \"elemento\": d[\"elemento\"].strip().lower(), \"cidade\": d[\"cidade\"]})\n    return sorted(saida, key=lambda x: x[\"evento_id\"])\n",
       "casos": [
-        "(TOKEN, \"sangue\")",
-        "(TOKEN, \"medo\")",
-        "(TOKEN, \"morte\")",
-        "(TOKEN, \"energia\")",
-        "(TOKEN, \"conhecimento\")"
+        "(TOKEN, \"orquidea-13\")",
+        "(TOKEN, \"segredo-errado\")"
       ],
       "limites": {
         "max_chamadas": 2,
@@ -233,105 +206,13 @@
       "modo": "api",
       "exemplos_src": [
         {
-          "call": "ocorrencias_por_cidade(api, TOKEN, \"medo\")"
-        },
-        {
-          "call": "ocorrencias_por_cidade(api, TOKEN, \"conhecimento\")"
+          "call": "processar_lote(api, TOKEN, \"segredo-errado\")"
         }
       ],
       "examples": [
         {
-          "call": "ocorrencias_por_cidade(api, TOKEN, \"medo\")",
-          "expected": "{'Porto Velho das Chaves': 4, 'Vilarejo do Sino': 3, 'Caldeira': 2}"
-        },
-        {
-          "call": "ocorrencias_por_cidade(api, TOKEN, \"conhecimento\")",
-          "expected": "{'Porto Velho das Chaves': 3, 'Aurora': 5, 'Caldeira': 4}"
-        }
-      ]
-    },
-    {
-      "key": "R1",
-      "level": "facil",
-      "time_min": 6,
-      "fn": "nomes_da_patente",
-      "elemento": "conhecimento",
-      "title": "A chamada da patente",
-      "story": "**Endpoint:** `GET /agentes?patente=` · **Elemento:** Conhecimento.\n\nA chamada dos agentes de uma patente volta **200**, e mesmo assim o código quebra com `KeyError`.\n\nA resposta é um dicionário com `total` e `itens` — a lista não se chama `agentes`. Cada item tem `nome`, `patente`, `ocorrencias` e `cidades`.\n\n**A função deve:** devolver a lista de `nome` dos agentes daquela patente, na ordem em que a API devolve.",
-      "broken_code": "def nomes_da_patente(api, token, patente):\n    r = api.get(\"/agentes\", params={\"patente\": patente}, headers={\"Authorization\": \"Bearer \" + token})\n    return [a[\"nome\"] for a in r.json()[\"agentes\"]]\n",
-      "gabarito": "def nomes_da_patente(api, token, patente):\n    r = api.get(\"/agentes\", params={\"patente\": patente}, headers={\"Authorization\": \"Bearer \" + token})\n    return [a[\"nome\"] for a in r.json()[\"itens\"]]\n",
-      "casos": [
-        "(TOKEN, \"recruta\")",
-        "(TOKEN, \"agente\")",
-        "(TOKEN, \"investigador\")"
-      ],
-      "limites": {
-        "max_chamadas": 2,
-        "min_chamadas": 1
-      },
-      "n_aleatorios": 0,
-      "seed": 2026,
-      "modo": "api",
-      "reserva": true,
-      "exemplos_src": [
-        {
-          "call": "nomes_da_patente(api, TOKEN, \"recruta\")"
-        },
-        {
-          "call": "nomes_da_patente(api, TOKEN, \"investigador\")"
-        }
-      ],
-      "examples": [
-        {
-          "call": "nomes_da_patente(api, TOKEN, \"recruta\")",
-          "expected": "['Ana Vidal', 'Bruno Sato', 'Lara Pires']"
-        },
-        {
-          "call": "nomes_da_patente(api, TOKEN, \"investigador\")",
-          "expected": "['Carla Nunes', 'Diego Prado', 'Fábio Rocha', 'Heitor Alves', 'Kauã Reis']"
-        }
-      ]
-    },
-    {
-      "key": "R2",
-      "level": "medio",
-      "time_min": 8,
-      "fn": "quantas_graves",
-      "elemento": "sangue",
-      "title": "A conta que parou no dez",
-      "story": "**Endpoint:** `GET /ocorrencias?nivel_min=` · **Elemento:** Sangue.\n\nA contagem de ocorrências graves devolve **10**. Sempre 10, para qualquer nível — e isso não é coincidência: 10 é o tamanho padrão de uma página.\n\nO filtro está certo. O erro é contar o tamanho da lista `itens`, que traz só a página atual. A resposta também traz `total`, que é o número de ocorrências que passaram no filtro inteiro.\n\n**A função deve:** devolver quantas ocorrências têm nível maior ou igual ao pedido.",
-      "broken_code": "def quantas_graves(api, token, nivel):\n    r = api.get(\"/ocorrencias\", params={\"nivel_min\": nivel}, headers={\"Authorization\": \"Bearer \" + token})\n    return len(r.json()[\"itens\"])\n",
-      "gabarito": "def quantas_graves(api, token, nivel):\n    r = api.get(\"/ocorrencias\", params={\"nivel_min\": nivel}, headers={\"Authorization\": \"Bearer \" + token})\n    return r.json()[\"total\"]\n",
-      "casos": [
-        "(TOKEN, 1)",
-        "(TOKEN, 3)",
-        "(TOKEN, 4)",
-        "(TOKEN, 5)"
-      ],
-      "limites": {
-        "max_chamadas": 2,
-        "min_chamadas": 1
-      },
-      "n_aleatorios": 0,
-      "seed": 2026,
-      "modo": "api",
-      "reserva": true,
-      "exemplos_src": [
-        {
-          "call": "quantas_graves(api, TOKEN, 3)"
-        },
-        {
-          "call": "quantas_graves(api, TOKEN, 5)"
-        }
-      ],
-      "examples": [
-        {
-          "call": "quantas_graves(api, TOKEN, 3)",
-          "expected": "37"
-        },
-        {
-          "call": "quantas_graves(api, TOKEN, 5)",
-          "expected": "14"
+          "call": "processar_lote(api, TOKEN, \"segredo-errado\")",
+          "expected": "[{'evento_id': 505, 'id': 1029, 'elemento': 'sangue', 'cidade': 'Vilarejo do Sino'}, {'evento_id': 510, 'id': 1033, 'elemento': 'medo', 'cidade': 'Vilarejo do Sino'}, {'evento_id': 515, 'id': 1043, 'elemento': 'morte', 'cidade': 'Vilarejo do Sino'}, {'evento_id': 520, 'id': 1045, 'elemento': 'medo', 'cidade': 'Porto Velho das Chaves'}]"
         }
       ]
     }

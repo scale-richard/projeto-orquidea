@@ -139,17 +139,49 @@ export function Anel({ restante, total }: { restante: number; total: number }) {
   )
 }
 
-/** O enunciado vem com **negrito** e `código`; mesma formatação da v1. */
+/** Trechos de uma linha: **negrito** e `código`. */
+function linha(texto: string, chave: string | number): ReactNode {
+  return texto.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((pedaco, j) => {
+    if (pedaco.startsWith('**')) return <strong key={`${chave}-${j}`}>{pedaco.slice(2, -2)}</strong>
+    if (pedaco.startsWith('`')) return <code key={`${chave}-${j}`}>{pedaco.slice(1, -1)}</code>
+    return <span key={`${chave}-${j}`}>{pedaco}</span>
+  })
+}
+
+/**
+ * O enunciado vem em markdown de bolso: **negrito**, `código`, lista numerada ou
+ * com marcador, e bloco cercado por ``` para mostrar a cara do JSON.
+ *
+ * O bloco e a lista existem porque enunciado que vira parágrafo corrido não é
+ * lido sob relógio: "1. busque a fila 2. devolva os ids" numa linha só é um
+ * texto para decifrar, e o agente já tem um bug para decifrar. Um analisador
+ * de markdown de verdade resolveria o mesmo problema custando uma dependência
+ * e um bundle maior — isto aqui são trinta linhas que o enunciado usa inteiras.
+ */
 export function Texto({ texto }: { texto: string }): ReactNode {
-  return texto.split(/\n\s*\n/).map((par, i) => (
-    <p key={i}>
-      {par.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((pedaco, j) => {
-        if (pedaco.startsWith('**')) return <strong key={j}>{pedaco.slice(2, -2)}</strong>
-        if (pedaco.startsWith('`')) return <code key={j}>{pedaco.slice(1, -1)}</code>
-        return <span key={j}>{pedaco}</span>
-      })}
-    </p>
-  ))
+  const partes = texto.split(/```\n?/)
+  return partes.map((parte, p) =>
+    // índice ímpar = o que estava entre as cercas
+    p % 2
+      ? <pre key={p} className="bloco"><code>{parte.replace(/\n$/, '')}</code></pre>
+      : parte.split(/\n\s*\n/).filter((b) => b.trim()).map((bloco, i) => {
+          const linhas = bloco.split('\n')
+          const chave = `${p}-${i}`
+          if (linhas.every((l) => /^\s*\d+\.\s+/.test(l)))
+            return (
+              <ol key={chave}>
+                {linhas.map((l, k) => <li key={k}>{linha(l.replace(/^\s*\d+\.\s+/, ''), k)}</li>)}
+              </ol>
+            )
+          if (linhas.every((l) => /^\s*[-•]\s+/.test(l)))
+            return (
+              <ul key={chave}>
+                {linhas.map((l, k) => <li key={k}>{linha(l.replace(/^\s*[-•]\s+/, ''), k)}</li>)}
+              </ul>
+            )
+          return <p key={chave}>{linha(bloco, chave)}</p>
+        }),
+  )
 }
 
 export const PATENTE = (pts: number) =>

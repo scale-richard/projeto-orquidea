@@ -70,6 +70,14 @@ label{display:block;font-family:var(--label);text-transform:uppercase;letter-spa
 .ficha code{background:rgba(30,26,24,.08);border:1px solid var(--paper-line);border-radius:2px;padding:0 4px;color:var(--ink)}
 .story strong{font-weight:700;background:linear-gradient(transparent 62%, rgba(199,154,46,.35) 62%)}
 .story code{font-family:var(--mono);font-size:.88em;background:rgba(30,26,24,.08);border:1px solid var(--paper-line);border-radius:2px;padding:0 4px}
+/* Passos do enunciado e a cara do JSON. O bloco rola na horizontal em vez de
+   quebrar: JSON com linha quebrada no meio engana quem está lendo com pressa. */
+.story ol,.story ul{margin:0 0 .75em;padding-left:1.4em}
+.story li{margin:0 0 .3em}
+.story ol{list-style:decimal}
+.story ul{list-style:square}
+.story .bloco{margin:0 0 .75em;padding:8px 10px;background:rgba(30,26,24,.06);border:1px solid var(--paper-line);border-left:2px solid var(--gold,#c79a2e);border-radius:2px;overflow-x:auto}
+.story .bloco code{font-family:var(--mono);font-size:.82em;line-height:1.55;background:none;border:0;padding:0;white-space:pre}
 .rule{height:1px;background:repeating-linear-gradient(90deg,var(--paper-line) 0 6px,transparent 6px 12px);margin:14px 0}
 /* abertura */
 .boot{position:fixed;inset:0;z-index:90;background:var(--void);display:grid;place-items:center;text-align:center;padding:24px}

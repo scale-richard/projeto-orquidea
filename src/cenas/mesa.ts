@@ -139,16 +139,50 @@ function criarDossie3D(el) {
     quebra(d.titulo, W, 'bold ' + F(52) + ' Georgia, serif').forEach(l => { ctx.font = 'bold ' + F(52) + ' Georgia, serif'; ctx.fillText(l, M, y); y += 58 * K; });
     y += 18 * K;
     const fonteBase = F(32) + ' system-ui, sans-serif', fonteForte = 'bold ' + F(32) + ' system-ui, sans-serif', fonteMono = F(29) + ' monospace';
-    String(d.texto || '').split(/\n\s*\n/).forEach(par => {
-      // quebra manual respeitando marcações
+    // Um parágrafo corrido, uma lista de passos ou a cara do JSON. O registro
+    // é a primeira coisa que o agente lê, antes do editor: se o enunciado vira
+    // texto corrido aqui, o passo a passo deixa de ser passo a passo.
+    const paragrafo = (par: string, esquerda: number, largura: number) => {
       const palavras = par.split(/\s+/); let linha = '';
-      const solta = () => { if (linha) { linhaRica(linha, M, y, fonteBase, fonteForte, fonteMono); y += 44 * K; linha = ''; } };
+      const solta = () => { if (linha) { linhaRica(linha, esquerda, y, fonteBase, fonteForte, fonteMono); y += 44 * K; linha = ''; } };
       palavras.forEach(w => {
         const teste = linha ? linha + ' ' + w : w;
         ctx.font = fonteBase;
-        if (ctx.measureText(teste.replace(/[*`]/g, '')).width > W) { solta(); linha = w; } else linha = teste;
+        if (ctx.measureText(teste.replace(/[*`]/g, '')).width > largura) { solta(); linha = w; } else linha = teste;
       });
-      solta(); y += 20 * K;
+      solta();
+    };
+    String(d.texto || '').split(/```\n?/).forEach((parte: string, p: number) => {
+      if (p % 2) {
+        // bloco cercado: monoespaçado, linha por linha, sem reflow
+        const linhas = parte.replace(/\n$/, '').split('\n');
+        const alt = linhas.length * 36 * K + 24 * K;
+        ctx.fillStyle = 'rgba(30,26,24,.06)'; ctx.fillRect(M, y - 26 * K, W, alt);
+        ctx.fillStyle = '#A4161A'; ctx.fillRect(M, y - 26 * K, 3 * K, alt);
+        ctx.font = F(27) + ' monospace'; ctx.fillStyle = '#3A322C';
+        linhas.forEach(l => { ctx.fillText(l, M + 14 * K, y); y += 36 * K; });
+        y += 26 * K;
+        ctx.fillStyle = '#1E1A18';
+        return;
+      }
+      parte.split(/\n\s*\n/).filter(b => b.trim()).forEach(bloco => {
+        const linhas = bloco.split('\n');
+        const numerada = linhas.every(l => /^\s*\d+\.\s+/.test(l));
+        const marcada = linhas.every(l => /^\s*[-•]\s+/.test(l));
+        if (numerada || marcada) {
+          linhas.forEach((l, k) => {
+            // monoespaçada de propósito: em fonte proporcional o "1." é mais
+            // estreito que o "2." e a coluna de texto sai torta.
+            ctx.font = F(30) + ' monospace'; ctx.fillStyle = '#7A1114';
+            ctx.fillText(numerada ? `${k + 1}.` : '•', M, y);
+            ctx.fillStyle = '#1E1A18';
+            paragrafo(l.replace(/^\s*(\d+\.|[-•])\s+/, ''), M + 42 * K, W - 42 * K);
+          });
+          y += 20 * K;
+          return;
+        }
+        paragrafo(bloco, M, W); y += 20 * K;
+      });
     });
     y += 10 * K; ctx.fillStyle = '#B7A585'; ctx.fillRect(M, y, W, 3 * K); y += 48 * K;
     ctx.fillStyle = '#7A6248'; ctx.font = F(26) + ' monospace'; ctx.fillText('AMBIENTE', M, y); y += 40 * K;

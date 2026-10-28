@@ -120,22 +120,22 @@ No fim das seis, o ritual — o selo completo e a orquídea abrindo:
 
 ## A trilha
 
-Seis ocorrências, 45 minutos de relógio somados, dificuldade crescente. Cada uma é uma
-função que já existe e está quebrada de um jeito específico, e todas se resolvem com uma
-única chamada à API — a trilha é calibrada pela aula de API da turma e não pede nada que
-ela não tenha visto.
+Seis ocorrências sobre a fila de webhooks, 45 minutos de relógio somados. Cada uma é uma
+função que já existe e está quebrada de um jeito específico. A trilha é calibrada pela aula
+da turma e segue o resumo dela, uma ocorrência por frase:
+
+> Webhook avisa. API confirma. Status code responde. Segredo prova. Id evita repetir.
 
 | # | Ocorrência | Elemento | Nível | Tempo | O que cobra |
 |---|---|---|---|---|---|
-| 1 | O painel mudo | Conhecimento | recruta | 5 min | a resposta não é o conteúdo: falta `.json()` |
-| 2 | A ficha que não abre | Morte | recruta | 6 min | parâmetro de rota, não de consulta |
-| 3 | O filtro que não filtra | Energia | recruta | 6 min | `params=` em vez de montar a URL na mão |
-| 4 | A ocorrência que não existe | Sangue | recruta | 7 min | olhar o `status_code` antes de ler o corpo |
-| 5 | Credencial recusada | Medo | agente | 9 min | cabeçalho `Bearer` e leitura do 401 |
-| 6 | O mapa do elemento | Orquídea | agente | 12 min | percorrer a lista do JSON e acumular |
+| 1 | Os avisos chegaram | Conhecimento | recruta | 5 min | o id do aviso não é o id da ocorrência |
+| 2 | O aviso está velho | Morte | recruta | 7 min | confirmar na API em vez de crer no aviso |
+| 3 | A assinatura não bate | Energia | recruta | 7 min | refazer a conta com o segredo e comparar |
+| 4 | O mesmo aviso duas vezes | Sangue | recruta | 6 min | idempotência pelo `evento_id` |
+| 5 | O serviço que diz não | Medo | recruta | 7 min | 429 é um não temporário: insista |
+| 6 | O lote inteiro | Orquídea | agente | 13 min | assinatura, repetido e campo sujo juntos |
 
-Duas reservas (`R1` forma real do JSON e `R2` página contra total) ficam no dossiê para
-quando a turma anda mais rápido que o previsto.
+Cinco fáceis e uma média: o assunto é novo, então o degrau fica todo no fim.
 
 Detalhe de cada uma, com a armadilha e o que ela ensina: **[docs/DESAFIOS.md](docs/DESAFIOS.md)**.
 
